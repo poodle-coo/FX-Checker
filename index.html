@@ -1,947 +1,580 @@
 <!DOCTYPE html>
-<html lang="ja" class="dark">
+<html lang="ja">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>FX 通貨強弱チェッカー</title>
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Fonts: Inter & Noto Sans JP -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'Noto Sans JP', 'sans-serif'],
-          },
-          colors: {
-            surface: {
-              950: '#070b14',
-              900: '#0b1120',
-              850: '#0f172a',
-              800: '#162032',
-            },
-          },
-        },
-      },
-    };
-  </script>
   <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-sub: #0b1220;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --green: #22c55e;
+      --yellow: #eab308;
+      --red: #ef4444;
+      --blue: #3b82f6;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
-      background-color: #0b1120;
-      background-image:
-        radial-gradient(at 0% 0%, rgba(16, 185, 129, 0.08) 0px, transparent 45%),
-        radial-gradient(at 100% 0%, rgba(56, 189, 248, 0.08) 0px, transparent 45%);
-      color: #f1f5f9;
-      -webkit-tap-highlight-color: transparent;
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 92px;
     }
-
-    .glass-card {
-      background: rgba(15, 23, 42, 0.8);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(148, 163, 184, 0.14);
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
     }
-
-    .tabular-nums {
-      font-variant-numeric: tabular-nums;
+    .title { font-size: 16px; font-weight: 700; margin: 0; }
+    .status-badge {
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      white-space: nowrap;
     }
-
-    /* スムーズな水平ゲージアニメーション */
-    .gauge-bar {
-      transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1), left 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    .status-badge.live { color: #86efac; border-color: rgba(34,197,94,0.5); background: rgba(34,197,94,0.12); }
+    .status-badge.err { color: #fca5a5; border-color: rgba(239,68,68,0.5); background: rgba(239,68,68,0.14); }
+    main { max-width: 560px; margin: 0 auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+    .error-box {
+      display: none;
+      background: rgba(239,68,68,0.14);
+      border: 1px solid rgba(239,68,68,0.5);
+      color: #fecaca;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.5;
+      word-break: break-word;
     }
-
-    /* 半円タコメーター針のスムーズな回転 */
-    .tachometer-needle {
-      transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
-      transform-origin: 120px 120px;
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
     }
-
-    /* MTF同調LEDランプの発光エフェクト */
-    .led-green {
-      background: radial-gradient(circle at 35% 35%, #6ee7b7, #10b981 55%, #047857);
-      box-shadow: 0 0 12px rgba(16, 185, 129, 0.8), inset 0 1px 2px rgba(255, 255, 255, 0.6);
+    .card-title { font-size: 13px; color: var(--muted); margin: 0 0 10px; display: flex; justify-content: space-between; align-items: center; }
+    .currency-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
     }
-    .led-amber {
-      background: radial-gradient(circle at 35% 35%, #fde68a, #f59e0b 55%, #b45309);
-      box-shadow: 0 0 12px rgba(245, 158, 11, 0.75), inset 0 1px 2px rgba(255, 255, 255, 0.6);
+    .cur-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--card-sub);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 10px 4px;
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
     }
-    .led-red {
-      background: radial-gradient(circle at 35% 35%, #fca5a5, #f43f5e 55%, #be123c);
-      box-shadow: 0 0 12px rgba(244, 63, 94, 0.8), inset 0 1px 2px rgba(255, 255, 255, 0.6);
+    .cur-btn span.sub { font-size: 10px; font-weight: 400; color: var(--muted); }
+    .cur-btn.active {
+      border-color: var(--accent);
+      background: rgba(56,189,248,0.18);
+      box-shadow: 0 0 0 1px var(--accent) inset;
     }
-    .led-off {
-      background: radial-gradient(circle at 35% 35%, #475569, #1e293b 70%);
-      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
+    .gauge-wrap { display: flex; flex-direction: column; align-items: center; margin-top: 2px; }
+    svg.tacho { width: 100%; max-width: 280px; height: auto; overflow: visible; }
+    .verdict {
+      margin-top: 4px;
+      font-size: 15px;
+      font-weight: 800;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: var(--card-sub);
+      border: 1px solid var(--border);
     }
-
-    @keyframes pulse-soft {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.5; }
+    .verdict.buy { color: #86efac; border-color: rgba(34,197,94,0.5); }
+    .verdict.sell { color: #fca5a5; border-color: rgba(239,68,68,0.5); }
+    .verdict.wait { color: #fde047; border-color: rgba(234,179,8,0.5); }
+    .mtf-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 12px;
     }
-    .animate-pulse-soft {
-      animation: pulse-soft 1.4s ease-in-out infinite;
+    .mtf-item {
+      background: var(--card-sub);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 4px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
     }
+    .led {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #475569;
+      box-shadow: inset 0 0 4px rgba(0,0,0,0.6);
+    }
+    .led.bull { background: var(--green); box-shadow: 0 0 10px var(--green); }
+    .led.bear { background: var(--red); box-shadow: 0 0 10px var(--red); }
+    .led.flat { background: var(--yellow); box-shadow: 0 0 10px var(--yellow); }
+    .mtf-comment {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--accent);
+      background: rgba(56,189,248,0.1);
+      border: 1px solid rgba(56,189,248,0.28);
+      border-radius: 8px;
+      padding: 8px 10px;
+      line-height: 1.4;
+    }
+    .bar-list { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+    .bar-item { display: flex; flex-direction: column; gap: 4px; }
+    .bar-head { display: flex; justify-content: space-between; font-size: 12px; }
+    .bar-track {
+      position: relative;
+      height: 10px;
+      border-radius: 999px;
+      background: #0b1220;
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .bar-center { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: #64748b; }
+    .bar-fill { position: absolute; top: 0; bottom: 0; border-radius: 999px; }
+    .pair-box {
+      margin-top: 12px;
+      padding: 10px 12px;
+      background: var(--card-sub);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+    }
+    .tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 10px; }
+    .tab-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--card-sub);
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tab-btn.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .rank-list { display: flex; flex-direction: column; gap: 6px; }
+    .rank-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--card-sub);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 12px;
+      cursor: pointer;
+    }
+    .rank-row.selected { border-color: var(--accent); background: rgba(56,189,248,0.14); }
+    .rank-left { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; }
+    .rank-num { color: var(--muted); width: 18px; font-size: 12px; }
+    .rank-score { font-weight: 800; font-size: 14px; font-variant-numeric: tabular-nums; }
+    .bottom-bar {
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      z-index: 30;
+      background: rgba(15, 23, 42, 0.96);
+      border-top: 1px solid var(--border);
+      padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+      display: flex;
+      justify-content: center;
+    }
+    .scan-btn {
+      width: 100%;
+      max-width: 560px;
+      border: none;
+      border-radius: 12px;
+      padding: 14px;
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .scan-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .note { font-size: 11px; color: var(--muted); margin-top: 8px; line-height: 1.4; }
   </style>
 </head>
-<body class="min-h-screen antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
-  <div class="mx-auto w-full max-w-md md:max-w-2xl px-4 pt-5 pb-28 sm:pb-12">
+<body>
+  <header>
+    <h1 class="title">FX 通貨強弱チェッカー</h1>
+    <div id="statusBadge" class="status-badge">未取得</div>
+  </header>
 
-    <!-- ヘッダー -->
-    <header class="flex items-start justify-between gap-3 mb-5">
-      <div>
-        <div class="flex items-center gap-2">
-          <span class="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">
-            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
-            </svg>
-          </span>
-          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">FX 通貨強弱チェッカー</h1>
-        </div>
-        <p class="mt-1 text-xs text-slate-400">主要8通貨・マルチタイムフレーム強弱分析</p>
-      </div>
+  <main>
+    <div id="errorBox" class="error-box"></div>
 
-      <!-- 右上データ種別ステータス -->
-      <div class="flex flex-col items-end gap-1 shrink-0">
-        <span id="statusBadge" class="inline-flex items-center gap-1.5 rounded-full bg-slate-800/90 border border-slate-700/80 px-2.5 py-1 text-[11px] font-medium text-slate-300">
-          <span id="statusDot" class="h-1.5 w-1.5 rounded-full bg-slate-400"></span>
-          <span id="statusText">待機中</span>
-        </span>
-        <span id="lastUpdated" class="text-[10px] text-slate-500 tabular-nums">未取得</span>
-      </div>
-    </header>
-
-    <!-- 1. 8通貨セレクターカード -->
-    <section class="glass-card rounded-2xl p-4 shadow-xl mb-4">
-      <div class="flex items-center justify-between mb-3">
-        <h2 class="text-xs font-semibold tracking-wider text-slate-400">1. 調査する通貨を選択</h2>
-        <span id="selectedPreview" class="text-xs font-bold text-emerald-400">🇺🇸 USD（米ドル）</span>
-      </div>
-
-      <!-- 8通貨グリッド（標準button + 確実なイベント処理） -->
-      <div id="currencyGrid" class="grid grid-cols-4 gap-2">
-        <!-- JSで初期生成 -->
-      </div>
-
-      <!-- PC/通常画面用 調査ボタン -->
-      <button
-        id="analyzeBtn"
-        type="button"
-        class="mt-4 w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 active:scale-[0.99] px-4 py-3 text-sm font-bold text-slate-950 shadow-lg shadow-emerald-500/20 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
-      >
-        <svg id="analyzeIcon" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
-        </svg>
-        <svg id="analyzeSpinner" class="hidden h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
-          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
-        </svg>
-        <span id="analyzeBtnText">調査する</span>
-      </button>
+    <section class="card">
+      <div class="card-title"><span>1. 通貨を選択</span><span id="asOfText"></span></div>
+      <div id="currencyGrid" class="currency-grid"></div>
     </section>
 
-    <!-- 通知バナー（alert不使用） -->
-    <div id="toastBanner" class="hidden mb-4 rounded-xl border px-3.5 py-2.5 text-xs flex items-center gap-2 leading-relaxed"></div>
-
-    <!-- 詳細強弱カード -->
-    <section id="detailCard" class="glass-card rounded-2xl p-4 shadow-xl mb-4">
-      <div class="flex items-start justify-between gap-3 pb-3.5 border-b border-slate-800/80">
-        <div class="flex items-center gap-3">
-          <div id="detailFlag" class="flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-800/90 border border-slate-700/70 text-2xl">
-            🇺🇸
-          </div>
-          <div>
-            <div class="flex items-baseline gap-2">
-              <h2 id="detailCode" class="text-xl font-extrabold tracking-tight text-white">USD</h2>
-              <span id="detailName" class="text-xs font-medium text-slate-400">米ドル</span>
-            </div>
-            <p class="text-[11px] text-slate-500 mt-0.5">8通貨バスケット相対スコア (-100〜+100)</p>
-          </div>
-        </div>
-
-        <!-- 総合判定バッジ -->
-        <div class="text-right shrink-0">
-          <span class="block text-[10px] font-medium text-slate-500 mb-1">総合判定</span>
-          <span id="overallBadge" class="inline-flex items-center rounded-lg bg-slate-800 border border-slate-700 px-2.5 py-1 text-xs font-bold text-slate-300">
-            調査待ち
-          </span>
-        </div>
+    <section class="card">
+      <div class="card-title">
+        <span id="detailTitle">USD（米ドル）の詳細</span>
+        <span id="detailScore" style="font-weight:800;color:#fff;">--</span>
       </div>
 
-      <!-- 3. エントリー優位性メーター（半円タコメーター） -->
-      <div class="mt-4 rounded-2xl bg-[#0e1525] border border-slate-800/90 px-3 pt-3.5 pb-3 text-center">
-        <div class="flex items-center justify-between text-[11px] font-semibold text-slate-400 px-1 mb-1">
-          <span>エントリー優位性メーター</span>
-          <span class="text-[10px] text-slate-500">4足加重平均</span>
-        </div>
-
-        <div class="relative mx-auto w-full max-w-[260px]">
-          <svg viewBox="0 0 240 138" class="w-full h-auto overflow-visible" aria-label="エントリー優位性メーター">
-            <defs>
-              <linearGradient id="gaugeTrackGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stop-color="#f43f5e" />
-                <stop offset="30%" stop-color="#fb7185" />
-                <stop offset="45%" stop-color="#f59e0b" />
-                <stop offset="55%" stop-color="#f59e0b" />
-                <stop offset="70%" stop-color="#34d399" />
-                <stop offset="100%" stop-color="#10b981" />
-              </linearGradient>
-            </defs>
-            <!-- 背景アーク -->
-            <path d="M 24 120 A 96 96 0 0 1 216 120" fill="none" stroke="#1e293b" stroke-width="16" stroke-linecap="round" />
-            <!-- カラーゾーンアーク -->
-            <path d="M 24 120 A 96 96 0 0 1 216 120" fill="none" stroke="url(#gaugeTrackGrad)" stroke-width="12" stroke-linecap="round" opacity="0.92" />
-            <!-- 中央目盛り -->
-            <line x1="120" y1="18" x2="120" y2="33" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" />
-            <!-- 針 -->
-            <g id="tachometerNeedle" class="tachometer-needle" style="transform: rotate(0deg);">
-              <path d="M 116 120 L 120 34 L 124 120 Z" fill="#f8fafc" />
-              <circle cx="120" cy="120" r="8" fill="#0f172a" stroke="#f8fafc" stroke-width="2.5" />
-            </g>
-            <!-- 左右ラベル -->
-            <text x="16" y="135" fill="#fb7185" font-size="9.5" font-weight="700" text-anchor="start">強い売り</text>
-            <text x="120" y="135" fill="#94a3b8" font-size="9.5" font-weight="600" text-anchor="middle">様子見</text>
-            <text x="224" y="135" fill="#34d399" font-size="9.5" font-weight="700" text-anchor="end">強い買い</text>
-          </svg>
-        </div>
-
-        <div class="mt-0.5 flex items-center justify-center gap-2.5">
-          <span id="meterScore" class="text-2xl font-extrabold tabular-nums text-slate-300">--</span>
-          <span id="meterVerdict" class="rounded-lg bg-slate-800 border border-slate-700 px-2.5 py-1 text-[11px] font-bold text-slate-300">
-            調査待ち
-          </span>
-        </div>
-      </div>
-
-      <!-- 4. MTF同調ライト（4つの信号機インジケーター） -->
-      <div class="mt-3 rounded-2xl bg-[#0e1525] border border-slate-800/90 p-3">
-        <div class="flex items-center justify-between mb-2.5">
-          <span class="text-[11px] font-semibold text-slate-400">MTF同調ライト（信号機）</span>
-          <div class="flex items-center gap-2 text-[9px] text-slate-500">
-            <span class="inline-flex items-center gap-1"><i class="h-1.5 w-1.5 rounded-full bg-emerald-400 inline-block"></i>強気(+20以上)</span>
-            <span class="inline-flex items-center gap-1"><i class="h-1.5 w-1.5 rounded-full bg-amber-400 inline-block"></i>中立</span>
-            <span class="inline-flex items-center gap-1"><i class="h-1.5 w-1.5 rounded-full bg-rose-400 inline-block"></i>弱気(-20以下)</span>
-          </div>
-        </div>
-
-        <div id="mtfLightsGrid" class="grid grid-cols-4 gap-2">
-          <!-- JSで動的生成 -->
-        </div>
-
-        <div id="mtfCommentBox" class="mt-2.5 rounded-xl bg-slate-900/90 border border-slate-800 px-3 py-2 text-[11px] text-slate-400 text-center leading-relaxed">
-          「調査」ボタンを押すと各時間足の同調状態を判定します
-        </div>
-      </div>
-
-      <!-- 5. 各時間足の水平ゲージ一覧 -->
-      <div id="timeframeList" class="mt-4 space-y-3">
-        <!-- JSで動的生成 -->
-      </div>
-
-      <!-- 7. 狙い目ペアの自動提案 -->
-      <div class="mt-4 pt-3.5 border-t border-slate-800/80">
-        <div class="flex items-center justify-between gap-3 rounded-xl bg-slate-900/90 border border-slate-800 px-3.5 py-3">
-          <div class="min-w-0">
-            <div class="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
-              <span class="inline-block h-1.5 w-1.5 rounded-full bg-amber-400"></span>
-              <span>狙い目ペア（最強 × 最弱）</span>
-            </div>
-            <p id="bestPairDesc" class="text-[11px] text-slate-500 mt-0.5 truncate">調査ボタンを押すと最適ペアを提案します</p>
-          </div>
-          <div class="shrink-0 text-right">
-            <span id="bestPairSymbol" class="block text-sm font-extrabold tracking-wide text-slate-200 tabular-nums">---/---</span>
-            <span id="bestPairDirection" class="inline-block mt-0.5 rounded px-1.5 py-0.5 text-[10px] font-bold bg-slate-800 text-slate-400">--</span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 6. 全8通貨 比較ランキング -->
-    <section class="glass-card rounded-2xl p-4 shadow-xl">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3.5">
-        <div>
-          <h2 class="text-sm font-bold text-white">全8通貨 強弱ランキング</h2>
-          <p class="text-[11px] text-slate-400 mt-0.5">行をタップすると上の詳細カードを切り替えます</p>
-        </div>
-
-        <!-- 時間足タブ -->
-        <div id="rankingTabs" class="grid grid-cols-5 gap-1 rounded-xl bg-slate-900/90 p-1 border border-slate-800">
-          <button type="button" data-tf="ALL" class="tf-tab rounded-lg px-2 py-1.5 text-[11px] font-semibold transition cursor-pointer">総合</button>
-          <button type="button" data-tf="M" class="tf-tab rounded-lg px-2 py-1.5 text-[11px] font-semibold transition cursor-pointer">月足</button>
-          <button type="button" data-tf="W" class="tf-tab rounded-lg px-2 py-1.5 text-[11px] font-semibold transition cursor-pointer">週足</button>
-          <button type="button" data-tf="D" class="tf-tab rounded-lg px-2 py-1.5 text-[11px] font-semibold transition cursor-pointer">日足</button>
-          <button type="button" data-tf="H4" class="tf-tab rounded-lg px-2 py-1.5 text-[11px] font-semibold transition cursor-pointer">4H足</button>
-        </div>
-      </div>
-
-      <!-- 4H足注記 -->
-      <div id="h4Notice" class="hidden mb-3 rounded-lg bg-amber-500/10 border border-amber-500/25 px-3 py-2 text-[11px] text-amber-200/90 leading-relaxed">
-        ※ <strong>4H足（参考値 / 推定値）</strong>：無料の Frankfurter API は日足データのみ提供のため、直近の日足・週足モメンタムから算出した推定値を表示しています。
-      </div>
-
-      <div id="rankingList" class="space-y-2">
-        <!-- JSで動的生成 -->
-      </div>
-    </section>
-
-    <footer class="mt-5 px-1 text-center text-[11px] leading-relaxed text-slate-500 space-y-1">
-      <p>データソース：Frankfurter API（APIキー不要・日足基準）。通信エラー時はデモデータへ自動切替します。</p>
-      <p>※ 本ツールは分析補助用であり、投資判断はご自身の責任で行ってください。</p>
-    </footer>
-  </div>
-
-  <!-- 2. 下部固定の「調査」バー（スマホ・常時アクセス用） -->
-  <div class="fixed bottom-0 inset-x-0 z-40 bg-surface-900/92 backdrop-blur-lg border-t border-slate-800/90 px-4 py-3">
-    <div class="mx-auto max-w-md md:max-w-2xl flex items-center gap-3">
-      <div class="min-w-0 flex-1">
-        <div class="text-[10px] text-slate-400">選択中の通貨</div>
-        <div id="stickySelected" class="text-sm font-bold text-white truncate">🇺🇸 USD・米ドル</div>
-      </div>
-      <button
-        id="stickyAnalyzeBtn"
-        type="button"
-        class="shrink-0 flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 active:scale-[0.98] px-6 py-2.5 text-sm font-bold text-slate-950 shadow-lg shadow-emerald-500/20 transition cursor-pointer disabled:opacity-60"
-      >
-        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+      <div class="gauge-wrap">
+        <svg class="tacho" viewBox="0 0 240 135" aria-label="エントリー優位性メーター">
+          <path d="M 20 120 A 100 100 0 0 1 220 120" fill="none" stroke="#334155" stroke-width="18" stroke-linecap="round"/>
+          <path d="M 20 120 A 100 100 0 0 1 85 26" fill="none" stroke="#ef4444" stroke-width="12" stroke-linecap="round" opacity="0.85"/>
+          <path d="M 92 24 A 100 100 0 0 1 148 24" fill="none" stroke="#eab308" stroke-width="12" opacity="0.85"/>
+          <path d="M 155 26 A 100 100 0 0 1 220 120" fill="none" stroke="#22c55e" stroke-width="12" stroke-linecap="round" opacity="0.85"/>
+          <g id="needle" transform="rotate(0 120 120)" style="transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);">
+            <line x1="120" y1="120" x2="120" y2="32" stroke="#f8fafc" stroke-width="4" stroke-linecap="round"/>
+            <circle cx="120" cy="120" r="8" fill="#f8fafc"/>
+          </g>
+          <text x="16" y="133" fill="#fca5a5" font-size="10" font-weight="bold">売</text>
+          <text x="111" y="14" fill="#fde047" font-size="10" font-weight="bold">待機</text>
+          <text x="214" y="133" fill="#86efac" font-size="10" font-weight="bold">買</text>
         </svg>
-        <span id="stickyAnalyzeText">調査</span>
-      </button>
-    </div>
+        <div id="verdictBadge" class="verdict wait">「調査」を押してください</div>
+      </div>
+
+      <div class="mtf-row">
+        <div class="mtf-item"><span style="font-size:11px;color:#94a3b8;">月足</span><div id="ledM" class="led"></div><span id="valM" style="font-size:12px;font-weight:700;">--</span></div>
+        <div class="mtf-item"><span style="font-size:11px;color:#94a3b8;">週足</span><div id="ledW" class="led"></div><span id="valW" style="font-size:12px;font-weight:700;">--</span></div>
+        <div class="mtf-item"><span style="font-size:11px;color:#94a3b8;">日足</span><div id="ledD" class="led"></div><span id="valD" style="font-size:12px;font-weight:700;">--</span></div>
+        <div class="mtf-item"><span style="font-size:11px;color:#94a3b8;">4H足*</span><div id="ledH4" class="led"></div><span id="valH4" style="font-size:12px;font-weight:700;">--</span></div>
+      </div>
+      <div id="mtfComment" class="mtf-comment">調査ボタンを押すと実データ（Frankfurter API）から強弱を算出します。</div>
+
+      <div class="bar-list">
+        <div class="bar-item">
+          <div class="bar-head"><span>月足（約30日）</span><span id="bValM">--</span></div>
+          <div class="bar-track"><div class="bar-center"></div><div id="barM" class="bar-fill"></div></div>
+        </div>
+        <div class="bar-item">
+          <div class="bar-head"><span>週足（約7日）</span><span id="bValW">--</span></div>
+          <div class="bar-track"><div class="bar-center"></div><div id="barW" class="bar-fill"></div></div>
+        </div>
+        <div class="bar-item">
+          <div class="bar-head"><span>日足（前営業日比）</span><span id="bValD">--</span></div>
+          <div class="bar-track"><div class="bar-center"></div><div id="barD" class="bar-fill"></div></div>
+        </div>
+        <div class="bar-item">
+          <div class="bar-head"><span>4H足*（直近モメンタム推定）</span><span id="bValH4">--</span></div>
+          <div class="bar-track"><div class="bar-center"></div><div id="barH4" class="bar-fill"></div></div>
+        </div>
+      </div>
+
+      <div class="pair-box">
+        <span style="color:#94a3b8;">狙い目ペア（最強×最弱）</span>
+        <strong id="bestPair" style="color:#38bdf8;">--</strong>
+      </div>
+      <div class="note">* Frankfurter APIは日足ベースのため、4H足は直近の日足変化の傾きから算出した参考値です。</div>
+    </section>
+
+    <section class="card">
+      <div class="card-title"><span>全8通貨ランキング</span><span>タップで詳細切替</span></div>
+      <div id="rankTabs" class="tabs">
+        <button type="button" class="tab-btn active" data-tf="total">総合</button>
+        <button type="button" class="tab-btn" data-tf="m">月足</button>
+        <button type="button" class="tab-btn" data-tf="w">週足</button>
+        <button type="button" class="tab-btn" data-tf="d">日足</button>
+        <button type="button" class="tab-btn" data-tf="h4">4H足*</button>
+      </div>
+      <div id="rankList" class="rank-list"></div>
+    </section>
+  </main>
+
+  <div class="bottom-bar">
+    <button id="scanBtn" type="button" class="scan-btn">調査する（実データ取得）</button>
   </div>
 
   <script>
-    (() => {
-      /**
-       * 主要8通貨の定義
-       */
-      const CURRENCIES = [
-        { code: 'USD', name: '米ドル', flag: '🇺🇸' },
-        { code: 'EUR', name: 'ユーロ', flag: '🇪🇺' },
-        { code: 'JPY', name: '日本円', flag: '🇯🇵' },
-        { code: 'GBP', name: 'ポンド', flag: '🇬🇧' },
-        { code: 'AUD', name: '豪ドル', flag: '🇦🇺' },
-        { code: 'NZD', name: 'NZドル', flag: '🇳🇿' },
-        { code: 'CAD', name: 'カナダドル', flag: '🇨🇦' },
-        { code: 'CHF', name: 'スイスフラン', flag: '🇨🇭' },
-      ];
+    const CURRENCIES = [
+      { code: "USD", name: "米ドル", flag: "🇺🇸" },
+      { code: "EUR", name: "ユーロ", flag: "🇪🇺" },
+      { code: "JPY", name: "日本円", flag: "🇯🇵" },
+      { code: "GBP", name: "英ポンド", flag: "🇬🇧" },
+      { code: "AUD", name: "豪ドル", flag: "🇦🇺" },
+      { code: "NZD", name: "NZドル", flag: "🇳🇿" },
+      { code: "CAD", name: "加ドル", flag: "🇨🇦" },
+      { code: "CHF", name: "スイス", flag: "🇨🇭" }
+    ];
 
-      /**
-       * 時間足の定義
-       */
-      const TIMEFRAMES = [
-        { key: 'M', label: '月足', sub: '約1ヶ月(20営業日)', estimated: false },
-        { key: 'W', label: '週足', sub: '約1週間(5営業日)', estimated: false },
-        { key: 'D', label: '日足', sub: '前営業日比', estimated: false },
-        { key: 'H4', label: '4H足', sub: '参考値 / 推定', estimated: true },
-      ];
+    let selectedCur = "USD";
+    let activeTf = "total";
+    let scores = null;
 
-      /**
-       * アプリケーション状態
-       */
-      const state = {
-        selectedCurrency: 'USD',
-        rankingTimeframe: 'ALL',
-        loading: false,
-        dataSource: 'none', // 'none' | 'live' | 'demo'
-        lastUpdated: null,
-        scores: { M: {}, W: {}, D: {}, H4: {} },
-      };
+    const gridEl = document.getElementById("currencyGrid");
+    const statusBadge = document.getElementById("statusBadge");
+    const errorBox = document.getElementById("errorBox");
+    const asOfText = document.getElementById("asOfText");
+    const scanBtn = document.getElementById("scanBtn");
+    const rankListEl = document.getElementById("rankList");
+    const rankTabsEl = document.getElementById("rankTabs");
 
-      // DOM要素キャッシュ
-      const el = {
-        currencyGrid: document.getElementById('currencyGrid'),
-        selectedPreview: document.getElementById('selectedPreview'),
-        stickySelected: document.getElementById('stickySelected'),
-        analyzeBtn: document.getElementById('analyzeBtn'),
-        stickyAnalyzeBtn: document.getElementById('stickyAnalyzeBtn'),
-        analyzeIcon: document.getElementById('analyzeIcon'),
-        analyzeSpinner: document.getElementById('analyzeSpinner'),
-        analyzeBtnText: document.getElementById('analyzeBtnText'),
-        stickyAnalyzeText: document.getElementById('stickyAnalyzeText'),
-        statusBadge: document.getElementById('statusBadge'),
-        statusDot: document.getElementById('statusDot'),
-        statusText: document.getElementById('statusText'),
-        lastUpdated: document.getElementById('lastUpdated'),
-        toastBanner: document.getElementById('toastBanner'),
-        detailFlag: document.getElementById('detailFlag'),
-        detailCode: document.getElementById('detailCode'),
-        detailName: document.getElementById('detailName'),
-        overallBadge: document.getElementById('overallBadge'),
-        tachometerNeedle: document.getElementById('tachometerNeedle'),
-        meterScore: document.getElementById('meterScore'),
-        meterVerdict: document.getElementById('meterVerdict'),
-        mtfLightsGrid: document.getElementById('mtfLightsGrid'),
-        mtfCommentBox: document.getElementById('mtfCommentBox'),
-        timeframeList: document.getElementById('timeframeList'),
-        bestPairSymbol: document.getElementById('bestPairSymbol'),
-        bestPairDirection: document.getElementById('bestPairDirection'),
-        bestPairDesc: document.getElementById('bestPairDesc'),
-        rankingTabs: document.getElementById('rankingTabs'),
-        h4Notice: document.getElementById('h4Notice'),
-        rankingList: document.getElementById('rankingList'),
-      };
+    function renderButtons() {
+      gridEl.innerHTML = CURRENCIES.map(c =>
+        `<button type="button" class="cur-btn ${c.code === selectedCur ? "active" : ""}" data-code="${c.code}">
+          <span>${c.flag} ${c.code}</span>
+          <span class="sub">${c.name}</span>
+        </button>`
+      ).join("");
+    }
 
-      /**
-       * スコアに応じた色スタイルを返す
-       */
-      function getScoreTone(score) {
-        if (score >= 20) return { text: 'text-emerald-400', bar: 'bg-emerald-500' };
-        if (score > 0) return { text: 'text-emerald-300', bar: 'bg-emerald-400/80' };
-        if (score <= -20) return { text: 'text-rose-400', bar: 'bg-rose-500' };
-        if (score < 0) return { text: 'text-rose-300', bar: 'bg-rose-400/80' };
-        return { text: 'text-slate-300', bar: 'bg-amber-400/80' };
+    gridEl.addEventListener("click", (e) => {
+      const btn = e.target.closest(".cur-btn");
+      if (!btn) return;
+      selectedCur = btn.dataset.code;
+      renderButtons();
+      if (scores) renderAll();
+      else updateTitleOnly();
+    });
+
+    rankTabsEl.addEventListener("click", (e) => {
+      const btn = e.target.closest(".tab-btn");
+      if (!btn) return;
+      activeTf = btn.dataset.tf;
+      [...rankTabsEl.querySelectorAll(".tab-btn")].forEach(b => b.classList.toggle("active", b === btn));
+      if (scores) renderRanking();
+    });
+
+    rankListEl.addEventListener("click", (e) => {
+      const row = e.target.closest(".rank-row");
+      if (!row) return;
+      selectedCur = row.dataset.code;
+      renderButtons();
+      if (scores) renderAll();
+    });
+
+    function updateTitleOnly() {
+      const meta = CURRENCIES.find(c => c.code === selectedCur);
+      document.getElementById("detailTitle").textContent = `${meta.flag} ${meta.code}（${meta.name}）の詳細`;
+    }
+
+    function fmtDate(d) {
+      return d.toISOString().slice(0, 10);
+    }
+
+    function showError(msg) {
+      errorBox.style.display = "block";
+      errorBox.textContent = msg;
+      statusBadge.textContent = "取得失敗";
+      statusBadge.className = "status-badge err";
+    }
+
+    function clearError() {
+      errorBox.style.display = "none";
+      errorBox.textContent = "";
+    }
+
+    function normalizeMap(rawMap) {
+      const vals = Object.values(rawMap);
+      const maxAbs = Math.max(...vals.map(v => Math.abs(v)), 0.0001);
+      const out = {};
+      for (const [k, v] of Object.entries(rawMap)) {
+        out[k] = Math.max(-100, Math.min(100, Math.round((v / maxAbs) * 95)));
+      }
+      return out;
+    }
+
+    function calcRelativeStrength(ratesStart, ratesEnd) {
+      // ratesはUSD基準（1 USD = x 通貨）なので、各通貨のUSDに対する価値変化率は start/end - 1
+      const chgVsUsd = { USD: 0 };
+      for (const c of CURRENCIES) {
+        if (c.code === "USD") continue;
+        const r0 = ratesStart[c.code];
+        const r1 = ratesEnd[c.code];
+        chgVsUsd[c.code] = (r0 && r1) ? ((r0 / r1) - 1) * 100 : 0;
+      }
+      const avg = Object.values(chgVsUsd).reduce((a, b) => a + b, 0) / CURRENCIES.length;
+      const rel = {};
+      for (const c of CURRENCIES) rel[c.code] = chgVsUsd[c.code] - avg;
+      return normalizeMap(rel);
+    }
+
+    async function fetchRealData() {
+      scanBtn.disabled = true;
+      scanBtn.textContent = "実データを取得中...";
+      clearError();
+
+      const end = new Date();
+      const start = new Date();
+      start.setDate(end.getDate() - 45);
+      const url = `https://api.frankfurter.app/${fmtDate(start)}..${fmtDate(end)}?from=USD&to=EUR,JPY,GBP,AUD,NZD,CAD,CHF`;
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 10000);
+
+      try {
+        const res = await fetch(url, { signal: controller.signal });
+        clearTimeout(timer);
+        if (!res.ok) {
+          throw new Error(`HTTPエラー ${res.status} (${res.statusText || "応答エラー"})`);
+        }
+        const data = await res.json();
+        const dates = Object.keys(data.rates || {}).sort();
+        if (dates.length < 3) {
+          throw new Error("取得できた営業日データが不足しています。");
+        }
+
+        const latestDate = dates[dates.length - 1];
+        const prevDate = dates[dates.length - 2];
+        const prev2Date = dates[Math.max(0, dates.length - 3)];
+        const weekDate = dates[Math.max(0, dates.length - 6)];
+        const monthDate = dates[0];
+
+        const m = calcRelativeStrength(data.rates[monthDate], data.rates[latestDate]);
+        const w = calcRelativeStrength(data.rates[weekDate], data.rates[latestDate]);
+        const d = calcRelativeStrength(data.rates[prevDate], data.rates[latestDate]);
+        const dPrev = calcRelativeStrength(data.rates[prev2Date], data.rates[prevDate]);
+
+        const h4 = {};
+        for (const c of CURRENCIES) {
+          h4[c.code] = Math.max(-100, Math.min(100, Math.round(d[c.code] * 0.7 + (d[c.code] - dPrev[c.code]) * 0.45)));
+        }
+
+        scores = {};
+        for (const c of CURRENCIES) {
+          const code = c.code;
+          const total = Math.round(m[code] * 0.25 + w[code] * 0.25 + d[code] * 0.25 + h4[code] * 0.25);
+          scores[code] = { m: m[code], w: w[code], d: d[code], h4: h4[code], total };
+        }
+
+        statusBadge.textContent = "実データ取得済";
+        statusBadge.className = "status-badge live";
+        asOfText.textContent = `基準日: ${latestDate}`;
+        renderAll();
+      } catch (err) {
+        clearTimeout(timer);
+        const msg = err.name === "AbortError"
+          ? "タイムアウト（10秒）しました。通信状況を確認してください。"
+          : `実データ取得エラー: ${err.message}`;
+        showError(`${msg}（API URL: ${url}）`);
+      } finally {
+        scanBtn.disabled = false;
+        scanBtn.textContent = "調査する（実データ取得）";
+      }
+    }
+
+    function setLed(el, val) {
+      el.className = "led " + (val >= 20 ? "bull" : val <= -20 ? "bear" : "flat");
+    }
+
+    function setBar(el, val) {
+      const pct = Math.min(50, Math.abs(val) / 2);
+      if (val >= 0) {
+        el.style.left = "50%";
+        el.style.width = `${pct}%`;
+        el.style.background = "var(--green)";
+      } else {
+        el.style.left = `${50 - pct}%`;
+        el.style.width = `${pct}%`;
+        el.style.background = "var(--red)";
+      }
+    }
+
+    function fmtScore(v) { return (v > 0 ? "+" : "") + v; }
+
+    function renderAll() {
+      updateTitleOnly();
+      const s = scores[selectedCur];
+      document.getElementById("detailScore").textContent = `総合 ${fmtScore(s.total)}`;
+
+      const deg = (s.total / 100) * 85;
+      document.getElementById("needle").setAttribute("transform", `rotate(${deg} 120 120)`);
+
+      const vb = document.getElementById("verdictBadge");
+      if (s.total >= 25) {
+        vb.textContent = "強い買い優位";
+        vb.className = "verdict buy";
+      } else if (s.total <= -25) {
+        vb.textContent = "強い売り優位";
+        vb.className = "verdict sell";
+      } else {
+        vb.textContent = "様子見・レンジ";
+        vb.className = "verdict wait";
       }
 
-      /**
-       * 4足の加重平均（総合スコア）を算出
-       */
-      function getWeightedScore(code) {
-        const m = state.scores.M[code] ?? 0;
-        const w = state.scores.W[code] ?? 0;
-        const d = state.scores.D[code] ?? 0;
-        const h4 = state.scores.H4[code] ?? 0;
-        return Math.round(m * 0.2 + w * 0.25 + d * 0.3 + h4 * 0.25);
-      }
+      setLed(document.getElementById("ledM"), s.m);
+      setLed(document.getElementById("ledW"), s.w);
+      setLed(document.getElementById("ledD"), s.d);
+      setLed(document.getElementById("ledH4"), s.h4);
 
-      /**
-       * ランキングタブ用のスコアマップ取得
-       */
-      function getScoreMapForTab(tfKey) {
-        if (tfKey === 'ALL') {
-          const map = {};
-          CURRENCIES.forEach((c) => {
-            map[c.code] = getWeightedScore(c.code);
-          });
-          return map;
-        }
-        return state.scores[tfKey] || {};
-      }
+      document.getElementById("valM").textContent = fmtScore(s.m);
+      document.getElementById("valW").textContent = fmtScore(s.w);
+      document.getElementById("valD").textContent = fmtScore(s.d);
+      document.getElementById("valH4").textContent = fmtScore(s.h4);
 
-      /**
-       * 総合判定バッジ文言・色
-       */
-      function getOverallAlignment(code) {
-        const vals = ['M', 'W', 'D', 'H4'].map((k) => state.scores[k][code] ?? 0);
-        if (vals.every((v) => v >= 20)) {
-          return { text: '全足上昇一致', cls: 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300' };
-        }
-        if (vals.every((v) => v <= -20)) {
-          return { text: '全足下降一致', cls: 'bg-rose-500/20 border-rose-400/50 text-rose-300' };
-        }
-        const avg = getWeightedScore(code);
-        if (avg >= 20) {
-          return { text: '買い優勢', cls: 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300' };
-        }
-        if (avg <= -20) {
-          return { text: '売り優勢', cls: 'bg-rose-500/15 border-rose-500/35 text-rose-300' };
-        }
-        return { text: '様子見・レンジ', cls: 'bg-amber-500/10 border-amber-500/30 text-amber-300' };
-      }
+      document.getElementById("bValM").textContent = fmtScore(s.m);
+      document.getElementById("bValW").textContent = fmtScore(s.w);
+      document.getElementById("bValD").textContent = fmtScore(s.d);
+      document.getElementById("bValH4").textContent = fmtScore(s.h4);
 
-      /**
-       * MTF同調ライトのコメント算出
-       */
-      function getMtfSummary(code) {
-        const m = state.scores.M[code] ?? 0;
-        const w = state.scores.W[code] ?? 0;
-        const d = state.scores.D[code] ?? 0;
-        const h4 = state.scores.H4[code] ?? 0;
+      setBar(document.getElementById("barM"), s.m);
+      setBar(document.getElementById("barW"), s.w);
+      setBar(document.getElementById("barD"), s.d);
+      setBar(document.getElementById("barH4"), s.h4);
 
-        const allBull = [m, w, d, h4].every((v) => v >= 20);
-        const allBear = [m, w, d, h4].every((v) => v <= -20);
-        const upperBull = [m, w, d].filter((v) => v >= 20).length;
-        const upperBear = [m, w, d].filter((v) => v <= -20).length;
+      const vals = [s.m, s.w, s.d, s.h4];
+      const commentEl = document.getElementById("mtfComment");
+      if (vals.every(v => v >= 20)) commentEl.textContent = "全時間足が上昇方向で完全一致しています（強いトレンド）。";
+      else if (vals.every(v => v <= -20)) commentEl.textContent = "全時間足が下降方向で完全一致しています（強い売りトレンド）。";
+      else if (s.m >= 20 && s.w >= 20 && s.d >= 20 && Math.abs(s.h4) < 20) commentEl.textContent = "上位足は強気・4H足が調整中です（押し目買い候補）。";
+      else if (s.m <= -20 && s.w <= -20 && s.d <= -20 && Math.abs(s.h4) < 20) commentEl.textContent = "上位足は弱気・4H足が調整中です（戻り売り候補）。";
+      else commentEl.textContent = "時間足ごとの方向が混在しています。無理なエントリーは控えましょう。";
 
-        if (allBull) {
-          return {
-            text: '全時間足が上昇方向で完全一致（強い上昇トレンド）',
-            cls: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200',
-          };
-        }
-        if (allBear) {
-          return {
-            text: '全時間足が下降方向で完全一致（強い下降トレンド）',
-            cls: 'bg-rose-500/10 border-rose-500/30 text-rose-200',
-          };
-        }
-        if (upperBull >= 2 && h4 > -20 && h4 < 20) {
-          return {
-            text: '上位足は強気・4H足が調整中（押し目買い好機候補）',
-            cls: 'bg-emerald-500/10 border-amber-400/40 text-emerald-100',
-          };
-        }
-        if (upperBear >= 2 && h4 > -20 && h4 < 20) {
-          return {
-            text: '上位足は弱気・4H足が調整中（戻り売り好機候補）',
-            cls: 'bg-rose-500/10 border-amber-400/40 text-rose-100',
-          };
-        }
-        if (upperBull >= 2 && h4 >= 20) {
-          return {
-            text: '主要時間足が買い方向へ同調中（順張りロング優勢）',
-            cls: 'bg-emerald-500/10 border-emerald-500/25 text-emerald-200',
-          };
-        }
-        if (upperBear >= 2 && h4 <= -20) {
-          return {
-            text: '主要時間足が売り方向へ同調中（順張りショート優勢）',
-            cls: 'bg-rose-500/10 border-rose-500/25 text-rose-200',
-          };
-        }
-        return {
-          text: '時間足の方向が揃っていません（様子見・レンジ相場）',
-          cls: 'bg-amber-500/10 border-amber-500/25 text-amber-200',
-        };
-      }
+      const sortedAll = [...CURRENCIES].sort((a, b) => scores[b.code].total - scores[a.code].total);
+      document.getElementById("bestPair").textContent = `${sortedAll[0].code} / ${sortedAll[sortedAll.length - 1].code}`;
 
-      /**
-       * 通知バナー表示（alert不使用）
-       */
-      function showToast(message, type = 'info') {
-        const styles = {
-          success: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200',
-          warn: 'bg-amber-500/10 border-amber-500/30 text-amber-200',
-          info: 'bg-slate-800 border-slate-700 text-slate-200',
-        };
-        el.toastBanner.className = `mb-4 rounded-xl border px-3.5 py-2.5 text-xs flex items-center gap-2 leading-relaxed ${styles[type] || styles.info}`;
-        el.toastBanner.textContent = message;
-        el.toastBanner.classList.remove('hidden');
-      }
-
-      /**
-       * 8通貨選択グリッド描画
-       */
-      function renderCurrencyGrid() {
-        const cur = CURRENCIES.find((c) => c.code === state.selectedCurrency);
-        el.selectedPreview.textContent = `${cur.flag} ${cur.code}（${cur.name}）`;
-        el.stickySelected.textContent = `${cur.flag} ${cur.code}・${cur.name}`;
-
-        el.currencyGrid.innerHTML = CURRENCIES.map((c) => {
-          const active = c.code === state.selectedCurrency;
-          return `
-            <button
-              type="button"
-              data-code="${c.code}"
-              aria-pressed="${active ? 'true' : 'false'}"
-              class="currency-btn flex flex-col items-center justify-center rounded-xl border px-1.5 py-2.5 transition cursor-pointer active:scale-95 ${
-                active
-                  ? 'bg-emerald-500/20 border-emerald-400 text-white shadow-md shadow-emerald-500/20 ring-1 ring-emerald-400/50'
-                  : 'bg-slate-900/70 border-slate-800 text-slate-300 hover:border-slate-600 hover:bg-slate-800/80'
-              }"
-            >
-              <span class="text-xl leading-none mb-1 pointer-events-none">${c.flag}</span>
-              <span class="text-xs font-extrabold tracking-wide leading-tight pointer-events-none">${c.code}</span>
-              <span class="text-[10px] ${active ? 'text-emerald-200' : 'text-slate-500'} leading-tight mt-0.5 truncate max-w-full pointer-events-none">${c.name}</span>
-            </button>
-          `;
-        }).join('');
-      }
-
-      /**
-       * 詳細カード描画（タコメーター・MTFライト・4時間足ゲージ・狙い目ペア）
-       */
-      function renderDetailCard() {
-        const cur = CURRENCIES.find((c) => c.code === state.selectedCurrency);
-        el.detailFlag.textContent = cur.flag;
-        el.detailCode.textContent = cur.code;
-        el.detailName.textContent = cur.name;
-
-        const hasData = state.dataSource !== 'none';
-
-        if (!hasData) {
-          el.overallBadge.textContent = '調査待ち';
-          el.overallBadge.className = 'inline-flex items-center rounded-lg bg-slate-800 border border-slate-700 px-2.5 py-1 text-xs font-bold text-slate-300';
-          el.tachometerNeedle.style.transform = 'rotate(0deg)';
-          el.meterScore.textContent = '--';
-          el.meterScore.className = 'text-2xl font-extrabold tabular-nums text-slate-300';
-          el.meterVerdict.textContent = '調査待ち';
-          el.meterVerdict.className = 'rounded-lg bg-slate-800 border border-slate-700 px-2.5 py-1 text-[11px] font-bold text-slate-300';
-        } else {
-          const overall = getOverallAlignment(cur.code);
-          el.overallBadge.textContent = overall.text;
-          el.overallBadge.className = `inline-flex items-center rounded-lg border px-2.5 py-1 text-xs font-bold ${overall.cls}`;
-
-          const weighted = getWeightedScore(cur.code);
-          const angle = Math.max(-84, Math.min(84, (weighted / 100) * 82));
-          el.tachometerNeedle.style.transform = `rotate(${angle}deg)`;
-          el.meterScore.textContent = `${weighted > 0 ? '+' : ''}${weighted}`;
-
-          if (weighted >= 45) {
-            el.meterScore.className = 'text-2xl font-extrabold tabular-nums text-emerald-400';
-            el.meterVerdict.textContent = '強い買い優位';
-            el.meterVerdict.className = 'rounded-lg bg-emerald-500/20 border border-emerald-400/40 px-2.5 py-1 text-[11px] font-bold text-emerald-300';
-          } else if (weighted >= 18) {
-            el.meterScore.className = 'text-2xl font-extrabold tabular-nums text-emerald-300';
-            el.meterVerdict.textContent = 'やや買い優位';
-            el.meterVerdict.className = 'rounded-lg bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-1 text-[11px] font-bold text-emerald-300';
-          } else if (weighted <= -45) {
-            el.meterScore.className = 'text-2xl font-extrabold tabular-nums text-rose-400';
-            el.meterVerdict.textContent = '強い売り優位';
-            el.meterVerdict.className = 'rounded-lg bg-rose-500/20 border border-rose-400/40 px-2.5 py-1 text-[11px] font-bold text-rose-300';
-          } else if (weighted <= -18) {
-            el.meterScore.className = 'text-2xl font-extrabold tabular-nums text-rose-300';
-            el.meterVerdict.textContent = 'やや売り優位';
-            el.meterVerdict.className = 'rounded-lg bg-rose-500/15 border border-rose-500/30 px-2.5 py-1 text-[11px] font-bold text-rose-300';
-          } else {
-            el.meterScore.className = 'text-2xl font-extrabold tabular-nums text-amber-300';
-            el.meterVerdict.textContent = '様子見・レンジ';
-            el.meterVerdict.className = 'rounded-lg bg-amber-500/15 border border-amber-500/30 px-2.5 py-1 text-[11px] font-bold text-amber-200';
-          }
-        }
-
-        // MTF同調ライト
-        el.mtfLightsGrid.innerHTML = TIMEFRAMES.map((tf) => {
-          if (!hasData) {
-            return `
-              <div class="flex flex-col items-center rounded-xl bg-slate-900/70 border border-slate-800/80 py-2 px-1">
-                <span class="h-4 w-4 rounded-full led-off mb-1.5"></span>
-                <span class="text-[11px] font-bold text-slate-300">${tf.label}</span>
-                <span class="text-[9px] text-slate-500 mt-0.5">--</span>
-              </div>
-            `;
-          }
-          const score = state.scores[tf.key][cur.code] ?? 0;
-          let ledClass = 'led-amber';
-          let label = '中立';
-          let labelCls = 'text-amber-300';
-          if (score >= 20) {
-            ledClass = 'led-green';
-            label = '強気';
-            labelCls = 'text-emerald-300';
-          } else if (score <= -20) {
-            ledClass = 'led-red';
-            label = '弱気';
-            labelCls = 'text-rose-300';
-          }
-          return `
-            <div class="flex flex-col items-center rounded-xl bg-slate-900/75 border border-slate-800/90 py-2 px-1">
-              <span class="h-4 w-4 rounded-full ${ledClass} mb-1.5"></span>
-              <span class="text-[11px] font-bold text-white">${tf.label}</span>
-              <span class="text-[9px] font-semibold ${labelCls} mt-0.5">${label}</span>
-            </div>
-          `;
-        }).join('');
-
-        if (!hasData) {
-          el.mtfCommentBox.textContent = '「調査」ボタンを押すと各時間足の同調状態を判定します';
-          el.mtfCommentBox.className = 'mt-2.5 rounded-xl bg-slate-900/90 border border-slate-800 px-3 py-2 text-[11px] text-slate-400 text-center leading-relaxed';
-        } else {
-          const mtf = getMtfSummary(cur.code);
-          el.mtfCommentBox.textContent = mtf.text;
-          el.mtfCommentBox.className = `mt-2.5 rounded-xl border px-3 py-2 text-[11px] font-medium text-center leading-relaxed ${mtf.cls}`;
-        }
-
-        // 各時間足の水平ゲージ
-        el.timeframeList.innerHTML = TIMEFRAMES.map((tf) => {
-          const score = hasData ? (state.scores[tf.key][cur.code] ?? 0) : 0;
-          const tone = hasData ? getScoreTone(score) : { text: 'text-slate-500', bar: 'bg-slate-600' };
-          const absPct = Math.min(50, Math.abs(score) / 2);
-          const leftPct = score >= 0 ? 50 : 50 - absPct;
-          const scoreText = hasData ? `${score > 0 ? '+' : ''}${score}` : '--';
-
-          return `
-            <div class="rounded-xl bg-slate-900/65 border border-slate-800/80 px-3 py-2.5">
-              <div class="flex items-center justify-between mb-2">
-                <div class="flex items-center gap-2">
-                  <span class="text-xs font-bold text-white">${tf.label}</span>
-                  <span class="text-[10px] ${tf.estimated ? 'text-amber-300/90 bg-amber-500/10 border border-amber-500/25 rounded px-1.5 py-0.5' : 'text-slate-500'}">
-                    ${tf.sub}
-                  </span>
-                </div>
-                <span class="text-sm font-extrabold tabular-nums ${tone.text}">${scoreText}</span>
-              </div>
-              <div class="relative h-2.5 w-full rounded-full bg-slate-800/90 overflow-hidden">
-                <div class="absolute top-0 bottom-0 left-1/2 w-[1.5px] -translate-x-1/2 bg-slate-500/60 z-10"></div>
-                <div
-                  class="gauge-bar absolute top-0 bottom-0 rounded-full ${tone.bar}"
-                  style="left: ${leftPct}%; width: ${hasData ? Math.max(absPct, 1) : 0}%;"
-                ></div>
-              </div>
-              <div class="flex justify-between mt-1 text-[9px] text-slate-600 tabular-nums">
-                <span>-100 弱</span>
-                <span>0</span>
-                <span>強 +100</span>
-              </div>
-            </div>
-          `;
-        }).join('');
-
-        // 狙い目ペア（最強 × 最弱）
-        if (!hasData) {
-          el.bestPairSymbol.textContent = '---/---';
-          el.bestPairDirection.textContent = '--';
-          el.bestPairDirection.className = 'inline-block mt-0.5 rounded px-1.5 py-0.5 text-[10px] font-bold bg-slate-800 text-slate-400';
-          el.bestPairDesc.textContent = '調査ボタンを押すと最適ペアを提案します';
-          return;
-        }
-
-        const tfScores = getScoreMapForTab(state.rankingTimeframe);
-        const sortedAll = [...CURRENCIES].sort((a, b) => (tfScores[b.code] ?? 0) - (tfScores[a.code] ?? 0));
-        const strongest = sortedAll[0];
-        const weakest = sortedAll[sortedAll.length - 1];
-        const tfLabel = state.rankingTimeframe === 'ALL'
-          ? '総合'
-          : TIMEFRAMES.find((t) => t.key === state.rankingTimeframe).label;
-
-        el.bestPairSymbol.textContent = `${strongest.code}/${weakest.code}`;
-        el.bestPairDirection.textContent = 'ロング(買い)候補';
-        el.bestPairDirection.className = 'inline-block mt-0.5 rounded px-1.5 py-0.5 text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
-        el.bestPairDesc.textContent = `${tfLabel} 最強 ${strongest.code}(+${tfScores[strongest.code]}) × 最弱 ${weakest.code}(${tfScores[weakest.code]})`;
-      }
-
-      /**
-       * 全8通貨ランキング描画
-       */
-      function renderRanking() {
-        document.querySelectorAll('.tf-tab').forEach((btn) => {
-          const active = btn.dataset.tf === state.rankingTimeframe;
-          btn.className = `tf-tab rounded-lg px-2 py-1.5 text-[11px] font-semibold transition cursor-pointer ${
-            active ? 'bg-slate-700 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'
-          }`;
-        });
-
-        el.h4Notice.classList.toggle('hidden', state.rankingTimeframe !== 'H4');
-
-        const hasData = state.dataSource !== 'none';
-        const tfScores = getScoreMapForTab(state.rankingTimeframe);
-
-        const sorted = [...CURRENCIES].sort((a, b) => {
-          if (!hasData) return 0;
-          return (tfScores[b.code] ?? 0) - (tfScores[a.code] ?? 0);
-        });
-
-        el.rankingList.innerHTML = sorted.map((c, idx) => {
-          const score = hasData ? (tfScores[c.code] ?? 0) : 0;
-          const tone = hasData ? getScoreTone(score) : { text: 'text-slate-500', bar: 'bg-slate-700' };
-          const isSelected = c.code === state.selectedCurrency;
-          const absPct = Math.min(50, Math.abs(score) / 2);
-          const leftPct = score >= 0 ? 50 : 50 - absPct;
-
-          return `
-            <button
-              type="button"
-              data-rank-code="${c.code}"
-              class="rank-row w-full flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition cursor-pointer active:scale-[0.99] ${
-                isSelected
-                  ? 'bg-emerald-500/12 border-emerald-400/60'
-                  : 'bg-slate-900/60 border-slate-800/80 hover:border-slate-700'
-              }"
-            >
-              <span class="w-4 text-center text-[11px] font-bold tabular-nums pointer-events-none ${idx < 2 && hasData ? 'text-emerald-400' : idx >= 6 && hasData ? 'text-rose-400' : 'text-slate-500'}">
-                ${idx + 1}
-              </span>
-              <span class="text-base leading-none pointer-events-none">${c.flag}</span>
-              <div class="w-16 shrink-0 pointer-events-none">
-                <div class="text-xs font-bold text-white leading-tight">${c.code}</div>
-                <div class="text-[10px] text-slate-500 leading-tight truncate">${c.name}</div>
-              </div>
-              <div class="relative flex-1 h-2 rounded-full bg-slate-800 overflow-hidden pointer-events-none">
-                <div class="absolute top-0 bottom-0 left-1/2 w-[1px] -translate-x-1/2 bg-slate-500/60 z-10"></div>
-                <div
-                  class="gauge-bar absolute top-0 bottom-0 rounded-full ${tone.bar}"
-                  style="left: ${leftPct}%; width: ${hasData ? Math.max(absPct, 1) : 0}%;"
-                ></div>
-              </div>
-              <span class="w-10 text-right text-xs font-extrabold tabular-nums pointer-events-none ${tone.text}">
-                ${hasData ? `${score > 0 ? '+' : ''}${score}` : '--'}
-              </span>
-            </button>
-          `;
-        }).join('');
-      }
-
-      /**
-       * 通貨選択の共通関数
-       */
-      function selectCurrency(code) {
-        if (!code || code === state.selectedCurrency) return;
-        state.selectedCurrency = code;
-        renderCurrencyGrid();
-        renderDetailCard();
-        renderRanking();
-      }
-
-      /**
-       * ステータスUI更新
-       */
-      function updateStatusUI() {
-        if (state.loading) {
-          el.statusBadge.className = 'inline-flex items-center gap-1.5 rounded-full bg-sky-500/15 border border-sky-500/35 px-2.5 py-1 text-[11px] font-medium text-sky-300';
-          el.statusDot.className = 'h-1.5 w-1.5 rounded-full bg-sky-400 animate-pulse-soft';
-          el.statusText.textContent = 'データ取得中...';
-        } else if (state.dataSource === 'live') {
-          el.statusBadge.className = 'inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 px-2.5 py-1 text-[11px] font-medium text-emerald-300';
-          el.statusDot.className = 'h-1.5 w-1.5 rounded-full bg-emerald-400';
-          el.statusText.textContent = '実データ (API)';
-        } else if (state.dataSource === 'demo') {
-          el.statusBadge.className = 'inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 border border-amber-500/35 px-2.5 py-1 text-[11px] font-medium text-amber-300';
-          el.statusDot.className = 'h-1.5 w-1.5 rounded-full bg-amber-400';
-          el.statusText.textContent = 'デモデータ';
-        }
-
-        el.analyzeBtn.disabled = state.loading;
-        el.stickyAnalyzeBtn.disabled = state.loading;
-        el.analyzeIcon.classList.toggle('hidden', state.loading);
-        el.analyzeSpinner.classList.toggle('hidden', !state.loading);
-        el.analyzeBtnText.textContent = state.loading ? '強弱を分析中...' : '調査する';
-        el.stickyAnalyzeText.textContent = state.loading ? '調査中' : '調査';
-
-        if (state.lastUpdated) {
-          el.lastUpdated.textContent = `更新: ${state.lastUpdated}`;
-        }
-      }
-
-      /**
-       * レート履歴から相対強弱スコア（-100〜+100）を算出
-       */
-      function computeRelativeScores(startRates, endRates) {
-        const codes = CURRENCIES.map((c) => c.code);
-        const logChanges = {};
-
-        codes.forEach((code) => {
-          const rStart = code === 'EUR' ? 1 : startRates[code];
-          const rEnd = code === 'EUR' ? 1 : endRates[code];
-          // EUR建てレートが低下 => その通貨が上昇
-          logChanges[code] = (rStart && rEnd) ? Math.log(rStart / rEnd) : 0;
-        });
-
-        const values = Object.values(logChanges);
-        const mean = values.reduce((a, b) => a + b, 0) / values.length;
-        const centered = {};
-        let maxAbs = 0;
-
-        codes.forEach((code) => {
-          const v = logChanges[code] - mean;
-          centered[code] = v;
-          if (Math.abs(v) > maxAbs) maxAbs = Math.abs(v);
-        });
-
-        const normalized = {};
-        codes.forEach((code) => {
-          const raw = maxAbs > 0 ? (centered[code] / maxAbs) * 92 : 0;
-          normalized[code] = Math.round(Math.max(-100, Math.min(100, raw)));
-        });
-        return normalized;
-      }
-
-      /**
-       * Frankfurter APIから過去データを取得
-       */
-      async function fetchLiveStrengthData() {
-        const end = new Date();
-        const start = new Date();
-        start.setDate(end.getDate() - 40);
-        const fmt = (d) => d.toISOString().split('T')[0];
-
-        const url = `https://api.frankfurter.app/${fmt(start)}..${fmt(end)}?from=EUR&to=USD,JPY,GBP,AUD,NZD,CAD,CHF`;
-        const res = await fetch(url);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-
-        const json = await res.json();
-        const dates = Object.keys(json.rates || {}).sort();
-        if (dates.length < 6) throw new Error('Insufficient data');
-
-        const latest = json.rates[dates[dates.length - 1]];
-        const prevD = json.rates[dates[dates.length - 2]];
-        const prevW = json.rates[dates[Math.max(0, dates.length - 6)]];
-        const prevM = json.rates[dates[0]];
-
-        const D = computeRelativeScores(prevD, latest);
-        const W = computeRelativeScores(prevW, latest);
-        const M = computeRelativeScores(prevM, latest);
-
-        // 4H足（直近モメンタムからの参考値 / 推定値）
-        const H4 = {};
-        CURRENCIES.forEach((c) => {
-          const est = D[c.code] * 0.75 + W[c.code] * 0.25 + (Math.random() * 14 - 7);
-          H4[c.code] = Math.round(Math.max(-100, Math.min(100, est)));
-        });
-
-        return { scores: { M, W, D, H4 }, referenceDate: dates[dates.length - 1] };
-      }
-
-      /**
-       * オフライン・エラー時のデモデータ生成
-       */
-      function generateDemoData() {
-        const M = {}, W = {}, D = {}, H4 = {};
-        const pool = [...CURRENCIES.map((c) => c.code)].sort(() => Math.random() - 0.5);
-
-        pool.forEach((code, idx) => {
-          const base = Math.round(82 - idx * 23 + (Math.random() * 12 - 6));
-          const clamp = (v) => Math.max(-100, Math.min(100, Math.round(v)));
-          M[code] = clamp(base + (Math.random() * 24 - 12));
-          W[code] = clamp(base + (Math.random() * 28 - 14));
-          D[code] = clamp(base + (Math.random() * 34 - 17));
-          H4[code] = clamp(D[code] * 0.7 + (Math.random() * 36 - 18));
-        });
-
-        return { scores: { M, W, D, H4 } };
-      }
-
-      /**
-       * 調査ボタン押下時のメイン処理
-       */
-      async function runAnalysis() {
-        if (state.loading) return;
-        state.loading = true;
-        updateStatusUI();
-
-        try {
-          const result = await fetchLiveStrengthData();
-          state.scores = result.scores;
-          state.dataSource = 'live';
-          state.lastUpdated = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-          showToast(`Frankfurter APIから実データを取得しました（基準日: ${result.referenceDate}）。`, 'success');
-        } catch (err) {
-          const demo = generateDemoData();
-          state.scores = demo.scores;
-          state.dataSource = 'demo';
-          state.lastUpdated = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-          showToast('API通信が制限されているため、デモデータでシミュレーション表示しています。', 'warn');
-        } finally {
-          state.loading = false;
-          updateStatusUI();
-          renderDetailCard();
-          renderRanking();
-        }
-      }
-
-      /**
-       * イベントリスナー登録（イベント委譲で確実に動作）
-       */
-      el.currencyGrid.addEventListener('click', (e) => {
-        const btn = e.target.closest('button[data-code]');
-        if (btn) selectCurrency(btn.dataset.code);
-      });
-
-      el.rankingList.addEventListener('click', (e) => {
-        const row = e.target.closest('button[data-rank-code]');
-        if (row) selectCurrency(row.dataset.rankCode);
-      });
-
-      el.rankingTabs.addEventListener('click', (e) => {
-        const tab = e.target.closest('button[data-tf]');
-        if (!tab) return;
-        state.rankingTimeframe = tab.dataset.tf;
-        renderDetailCard();
-        renderRanking();
-      });
-
-      el.analyzeBtn.addEventListener('click', runAnalysis);
-      el.stickyAnalyzeBtn.addEventListener('click', runAnalysis);
-
-      // 初期描画
-      renderCurrencyGrid();
-      renderDetailCard();
       renderRanking();
-    })();
+    }
+
+    function renderRanking() {
+      const sorted = [...CURRENCIES].sort((a, b) => scores[b.code][activeTf] - scores[a.code][activeTf]);
+      rankListEl.innerHTML = sorted.map((c, idx) => {
+        const val = scores[c.code][activeTf];
+        const color = val >= 20 ? "#86efac" : val <= -20 ? "#fca5a5" : "#fde047";
+        return `<div class="rank-row ${c.code === selectedCur ? "selected" : ""}" data-code="${c.code}">
+          <div class="rank-left">
+            <span class="rank-num">${idx + 1}</span>
+            <span>${c.flag}</span>
+            <span>${c.code}</span>
+            <span style="font-size:11px;color:#94a3b8;font-weight:400;">${c.name}</span>
+          </div>
+          <div class="rank-score" style="color:${color};">${fmtScore(val)}</div>
+        </div>`;
+      }).join("");
+    }
+
+    scanBtn.addEventListener("click", fetchRealData);
+    renderButtons();
+    updateTitleOnly();
   </script>
 </body>
 </html>
