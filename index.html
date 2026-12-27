@@ -1,627 +1,1282 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" class="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>FX 通貨強弱チェッカー</title>
+  <title>FX ダウ理論 MTF 判定ナビ</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            surface: '#0f172a',
+            card: '#1e293b',
+          }
+        }
+      }
+    }
+  </script>
   <style>
-    :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --card-sub: #0b1220;
-      --border: #334155;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --green: #22c55e;
-      --yellow: #eab308;
-      --red: #ef4444;
-      --blue: #3b82f6;
-      --accent: #38bdf8;
-    }
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      padding-bottom: 92px;
+      background-color: #020617;
+      color: #f8fafc;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: contain;
     }
-    header {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      background: rgba(15, 23, 42, 0.94);
-      backdrop-filter: blur(8px);
-      border-bottom: 1px solid var(--border);
-      padding: 12px 14px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
     }
-    .title { font-size: 16px; font-weight: 700; margin: 0; }
-    .status-badge {
-      font-size: 11px;
-      padding: 4px 8px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--card);
-      color: var(--muted);
-      white-space: nowrap;
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
     }
-    .status-badge.live { color: #86efac; border-color: rgba(34,197,94,0.5); background: rgba(34,197,94,0.12); }
-    .status-badge.fallback { color: #fde047; border-color: rgba(234,179,8,0.5); background: rgba(234,179,8,0.14); }
-    .status-badge.err { color: #fca5a5; border-color: rgba(239,68,68,0.5); background: rgba(239,68,68,0.14); }
-    main { max-width: 560px; margin: 0 auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
-    .error-box {
-      display: none;
-      background: rgba(239,68,68,0.14);
-      border: 1px solid rgba(239,68,68,0.5);
-      color: #fecaca;
-      border-radius: 10px;
-      padding: 10px 12px;
-      font-size: 12px;
-      line-height: 1.5;
-      word-break: break-word;
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
     }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 14px;
+    .pulse-dot {
+      animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
     }
-    .card-title { font-size: 13px; color: var(--muted); margin: 0 0 10px; display: flex; justify-content: space-between; align-items: center; }
-    .currency-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
     }
-    .cur-btn {
-      appearance: none;
-      border: 1px solid var(--border);
-      background: var(--card-sub);
-      color: var(--text);
-      border-radius: 10px;
-      padding: 10px 4px;
-      font-size: 13px;
-      font-weight: 700;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 3px;
-      cursor: pointer;
-    }
-    .cur-btn span.sub { font-size: 10px; font-weight: 400; color: var(--muted); }
-    .cur-btn.active {
-      border-color: var(--accent);
-      background: rgba(56,189,248,0.18);
-      box-shadow: 0 0 0 1px var(--accent) inset;
-    }
-    .gauge-wrap { display: flex; flex-direction: column; align-items: center; margin-top: 2px; }
-    svg.tacho { width: 100%; max-width: 280px; height: auto; overflow: visible; }
-    .verdict {
-      margin-top: 4px;
-      font-size: 15px;
-      font-weight: 800;
-      padding: 4px 12px;
-      border-radius: 999px;
-      background: var(--card-sub);
-      border: 1px solid var(--border);
-    }
-    .verdict.buy { color: #86efac; border-color: rgba(34,197,94,0.5); }
-    .verdict.sell { color: #fca5a5; border-color: rgba(239,68,68,0.5); }
-    .verdict.wait { color: #fde047; border-color: rgba(234,179,8,0.5); }
-    .mtf-row {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
-      margin-top: 12px;
-    }
-    .mtf-item {
-      background: var(--card-sub);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 8px 4px;
-      text-align: center;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 4px;
-    }
-    .led {
-      width: 14px;
-      height: 14px;
-      border-radius: 50%;
-      background: #475569;
-      box-shadow: inset 0 0 4px rgba(0,0,0,0.6);
-    }
-    .led.bull { background: var(--green); box-shadow: 0 0 10px var(--green); }
-    .led.bear { background: var(--red); box-shadow: 0 0 10px var(--red); }
-    .led.flat { background: var(--yellow); box-shadow: 0 0 10px var(--yellow); }
-    .mtf-comment {
-      margin-top: 10px;
-      font-size: 12px;
-      color: var(--accent);
-      background: rgba(56,189,248,0.1);
-      border: 1px solid rgba(56,189,248,0.28);
-      border-radius: 8px;
-      padding: 8px 10px;
-      line-height: 1.4;
-    }
-    .bar-list { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
-    .bar-item { display: flex; flex-direction: column; gap: 4px; }
-    .bar-head { display: flex; justify-content: space-between; font-size: 12px; }
-    .bar-track {
-      position: relative;
-      height: 10px;
-      border-radius: 999px;
-      background: #0b1220;
-      border: 1px solid var(--border);
-      overflow: hidden;
-    }
-    .bar-center { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: #64748b; }
-    .bar-fill { position: absolute; top: 0; bottom: 0; border-radius: 999px; }
-    .pair-box {
-      margin-top: 12px;
-      padding: 10px 12px;
-      background: var(--card-sub);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 13px;
-    }
-    .tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 10px; }
-    .tab-btn {
-      appearance: none;
-      border: 1px solid var(--border);
-      background: var(--card-sub);
-      color: var(--muted);
-      border-radius: 8px;
-      padding: 6px 12px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-    .tab-btn.active { background: var(--blue); border-color: var(--blue); color: #fff; }
-    .rank-list { display: flex; flex-direction: column; gap: 6px; }
-    .rank-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      background: var(--card-sub);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 9px 12px;
-      cursor: pointer;
-    }
-    .rank-row.selected { border-color: var(--accent); background: rgba(56,189,248,0.14); }
-    .rank-left { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; }
-    .rank-num { color: var(--muted); width: 18px; font-size: 12px; }
-    .rank-score { font-weight: 800; font-size: 14px; font-variant-numeric: tabular-nums; }
-    .bottom-bar {
-      position: fixed;
-      left: 0; right: 0; bottom: 0;
-      z-index: 30;
-      background: rgba(15, 23, 42, 0.96);
-      border-top: 1px solid var(--border);
-      padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
-      display: flex;
-      justify-content: center;
-    }
-    .scan-btn {
-      width: 100%;
-      max-width: 560px;
-      border: none;
-      border-radius: 12px;
-      padding: 14px;
-      background: linear-gradient(135deg, #0284c7, #2563eb);
-      color: #fff;
-      font-size: 16px;
-      font-weight: 800;
-      cursor: pointer;
-    }
-    .scan-btn:disabled { opacity: 0.6; cursor: not-allowed; }
-    .note { font-size: 11px; color: var(--muted); margin-top: 8px; line-height: 1.4; }
   </style>
 </head>
-<body>
-  <header>
-    <h1 class="title">FX 通貨強弱チェッカー</h1>
-    <div id="statusBadge" class="status-badge">未取得</div>
-  </header>
+<body class="min-h-screen pb-20 selection:bg-emerald-500/30 selection:text-emerald-200">
 
-  <main>
-    <div id="errorBox" class="error-box"></div>
+  <!-- Main Container (Mobile Optimized Max Width) -->
+  <div class="max-w-md mx-auto px-3 pt-3 sm:pt-5">
 
-    <section class="card">
-      <div class="card-title"><span>1. 通貨を選択</span><span id="asOfText"></span></div>
-      <div id="currencyGrid" class="currency-grid"></div>
-    </section>
-
-    <section class="card">
-      <div class="card-title">
-        <span id="detailTitle">🇺🇸 USD（米ドル）の詳細</span>
-        <span id="detailScore" style="font-weight:800;color:#fff;">--</span>
+    <!-- Top Header -->
+    <header class="flex items-center justify-between gap-2 mb-3">
+      <div>
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+            <svg class="w-5 h-5 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8m0 0h-5m5 0v5"/>
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-base font-extrabold tracking-tight text-white leading-tight">FX ダウ理論 MTF</h1>
+            <p class="text-[11px] text-slate-400 leading-tight">4H × 30M 実体ベース環境認識</p>
+          </div>
+        </div>
       </div>
 
-      <div class="gauge-wrap">
-        <svg class="tacho" viewBox="0 0 240 135" aria-label="エントリー優位性メーター">
-          <path d="M 20 120 A 100 100 0 0 1 220 120" fill="none" stroke="#334155" stroke-width="18" stroke-linecap="round"/>
-          <path d="M 20 120 A 100 100 0 0 1 85 26" fill="none" stroke="#ef4444" stroke-width="12" stroke-linecap="round" opacity="0.85"/>
-          <path d="M 92 24 A 100 100 0 0 1 148 24" fill="none" stroke="#eab308" stroke-width="12" opacity="0.85"/>
-          <path d="M 155 26 A 100 100 0 0 1 220 120" fill="none" stroke="#22c55e" stroke-width="12" stroke-linecap="round" opacity="0.85"/>
-          <g id="needle" transform="rotate(0 120 120)" style="transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);">
-            <line x1="120" y1="120" x2="120" y2="32" stroke="#f8fafc" stroke-width="4" stroke-linecap="round"/>
-            <circle cx="120" cy="120" r="8" fill="#f8fafc"/>
-          </g>
-          <text x="16" y="133" fill="#fca5a5" font-size="10" font-weight="bold">売</text>
-          <text x="111" y="14" fill="#fde047" font-size="10" font-weight="bold">待機</text>
-          <text x="214" y="133" fill="#86efac" font-size="10" font-weight="bold">買</text>
+      <div class="flex items-center gap-1.5">
+        <!-- Demo Mode Badge Button -->
+        <button id="demoToggleBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition active:scale-95">
+          DEMO
+        </button>
+        <!-- Settings Button -->
+        <button id="openSettingsBtn" type="button" aria-label="設定を開く" class="p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:border-slate-700 transition active:scale-95">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- API Quota & Status Strip -->
+    <section class="bg-slate-900/90 border border-slate-800/90 rounded-2xl p-3 mb-3 shadow-sm">
+      <div class="flex items-center justify-between text-xs mb-1.5">
+        <div class="flex items-center gap-1.5 text-slate-300 font-medium">
+          <span id="modeDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span id="modeLabel">デモモード（ダミーデータ）</span>
+        </div>
+        <div class="text-slate-400 font-mono text-[11px]">
+          API消費: <span id="apiCountText" class="text-white font-bold">0</span> / 800
+        </div>
+      </div>
+      <!-- Progress Bar -->
+      <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+        <div id="apiProgressBar" class="h-full bg-emerald-500 transition-all duration-300" style="width: 0%;"></div>
+      </div>
+      <div class="flex items-center justify-between mt-2 text-[11px] text-slate-400">
+        <span>スイング幅: 前後 <strong id="swingNDisplay" class="text-slate-200">4</strong> 本（実体）</span>
+        <label class="flex items-center gap-1.5 cursor-pointer select-none">
+          <input id="only30mToggle" type="checkbox" class="rounded bg-slate-800 border-slate-700 text-emerald-500 focus:ring-emerald-500/40 w-3.5 h-3.5">
+          <span class="text-slate-300">30Mのみ更新 (4Hキャッシュ)</span>
+        </label>
+      </div>
+    </section>
+
+    <!-- Notification / Rate Limit Banner (Hidden by default) -->
+    <div id="statusBanner" class="hidden mb-3 rounded-xl px-3 py-2.5 text-xs font-medium border flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <svg id="bannerSpinner" class="hidden w-4 h-4 animate-spin shrink-0" fill="none" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
         </svg>
-        <div id="verdictBadge" class="verdict wait">「調査」を押してください</div>
+        <span id="statusBannerText" class="truncate"></span>
+      </div>
+      <span id="statusBannerBadge" class="font-mono text-[11px] shrink-0"></span>
+    </div>
+
+    <!-- Filter & Refresh Action Bar -->
+    <section class="flex items-center gap-2 mb-3">
+      <div class="flex bg-slate-900 border border-slate-800 p-1 rounded-xl flex-1">
+        <button id="filterAllBtn" type="button" class="flex-1 py-2 px-2 rounded-lg text-xs font-semibold transition">
+          すべて (<span id="countAll">6</span>)
+        </button>
+        <button id="filterSignalBtn" type="button" class="flex-1 py-2 px-2 rounded-lg text-xs font-semibold transition">
+          シグナル (<span id="countSignal">0</span>)
+        </button>
       </div>
 
-      <div class="mtf-row">
-        <div class="mtf-item"><span style="font-size:11px;color:#94a3b8;">月足</span><div id="ledM" class="led"></div><span id="valM" style="font-size:12px;font-weight:700;">--</span></div>
-        <div class="mtf-item"><span style="font-size:11px;color:#94a3b8;">週足</span><div id="ledW" class="led"></div><span id="valW" style="font-size:12px;font-weight:700;">--</span></div>
-        <div class="mtf-item"><span style="font-size:11px;color:#94a3b8;">日足</span><div id="ledD" class="led"></div><span id="valD" style="font-size:12px;font-weight:700;">--</span></div>
-        <div class="mtf-item"><span style="font-size:11px;color:#94a3b8;">4H足*</span><div id="ledH4" class="led"></div><span id="valH4" style="font-size:12px;font-weight:700;">--</span></div>
-      </div>
-      <div id="mtfComment" class="mtf-comment">調査ボタンを押すと実データから強弱を算出します。</div>
-
-      <div class="bar-list">
-        <div class="bar-item">
-          <div class="bar-head"><span>月足（約30日）</span><span id="bValM">--</span></div>
-          <div class="bar-track"><div class="bar-center"></div><div id="barM" class="bar-fill"></div></div>
-        </div>
-        <div class="bar-item">
-          <div class="bar-head"><span>週足（約7日）</span><span id="bValW">--</span></div>
-          <div class="bar-track"><div class="bar-center"></div><div id="barW" class="bar-fill"></div></div>
-        </div>
-        <div class="bar-item">
-          <div class="bar-head"><span>日足（前営業日比）</span><span id="bValD">--</span></div>
-          <div class="bar-track"><div class="bar-center"></div><div id="barD" class="bar-fill"></div></div>
-        </div>
-        <div class="bar-item">
-          <div class="bar-head"><span>4H足*（直近モメンタム推定）</span><span id="bValH4">--</span></div>
-          <div class="bar-track"><div class="bar-center"></div><div id="barH4" class="bar-fill"></div></div>
-        </div>
-      </div>
-
-      <div class="pair-box">
-        <span style="color:#94a3b8;">狙い目ペア（最強×最弱）</span>
-        <strong id="bestPair" style="color:#38bdf8;">--</strong>
-      </div>
-      <div id="sourceNote" class="note">* Frankfurter APIは日足ベースのため、4H足は直近の日足変化の傾きから算出した参考値です。</div>
+      <button id="refreshAllBtn" type="button" class="py-2.5 px-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-bold text-xs shadow-lg shadow-emerald-500/20 flex items-center gap-1.5 transition shrink-0">
+        <svg id="refreshAllIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+        </svg>
+        <span>全ペア更新</span>
+      </button>
     </section>
 
-    <section class="card">
-      <div class="card-title"><span>全8通貨ランキング</span><span>タップで詳細切替</span></div>
-      <div id="rankTabs" class="tabs">
-        <button type="button" class="tab-btn active" data-tf="total">総合</button>
-        <button type="button" class="tab-btn" data-tf="m">月足</button>
-        <button type="button" class="tab-btn" data-tf="w">週足</button>
-        <button type="button" class="tab-btn" data-tf="d">日足</button>
-        <button type="button" class="tab-btn" data-tf="h4">4H足*</button>
-      </div>
-      <div id="rankList" class="rank-list"></div>
-    </section>
-  </main>
+    <!-- Cards List -->
+    <main id="pairsContainer" class="space-y-3">
+      <!-- Dynamic Pair Cards Rendered Here -->
+    </main>
 
-  <div class="bottom-bar">
-    <button id="scanBtn" type="button" class="scan-btn">調査する（実データ取得）</button>
+    <!-- Empty Filter State -->
+    <div id="emptyState" class="hidden mt-6 text-center bg-slate-900/60 border border-slate-800/80 rounded-2xl p-6">
+      <p class="text-sm font-semibold text-slate-300">現在シグナル点灯中のペアはありません</p>
+      <p class="text-xs text-slate-500 mt-1">4H足と30M足のダウ理論トレンドが一致するとここに表示されます。</p>
+      <button id="resetFilterBtn" type="button" class="mt-3 px-3.5 py-2 rounded-xl bg-slate-800 text-xs font-semibold text-slate-200 hover:bg-slate-700 transition">
+        すべて表示する
+      </button>
+    </div>
+
+    <!-- Disclaimer Footer -->
+    <footer class="mt-6 px-2 text-center text-[10px] text-slate-500 leading-relaxed">
+      ※本ツールはダウ理論（実体ベース）による環境認識・シグナル判定専用です。発注機能はありません。最終的なエントリー判断（30M足の包み足等の目視確認）および資金管理はご自身の責任で行ってください。
+    </footer>
   </div>
 
-  <script>
-    const CURRENCIES = [
-      { code: "USD", name: "米ドル", flag: "🇺🇸" },
-      { code: "EUR", name: "ユーロ", flag: "🇪🇺" },
-      { code: "JPY", name: "日本円", flag: "🇯🇵" },
-      { code: "GBP", name: "英ポンド", flag: "🇬🇧" },
-      { code: "AUD", name: "豪ドル", flag: "🇦🇺" },
-      { code: "NZD", name: "NZドル", flag: "🇳🇿" },
-      { code: "CAD", name: "加ドル", flag: "🇨🇦" },
-      { code: "CHF", name: "スイス", flag: "🇨🇭" }
-    ];
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-base font-bold text-white">アプリ設定</h2>
+        <button id="closeSettingsBtn" type="button" class="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
 
-    let selectedCur = "USD";
-    let activeTf = "total";
-    let scores = null;
-
-    const gridEl = document.getElementById("currencyGrid");
-    const statusBadge = document.getElementById("statusBadge");
-    const errorBox = document.getElementById("errorBox");
-    const asOfText = document.getElementById("asOfText");
-    const scanBtn = document.getElementById("scanBtn");
-    const rankListEl = document.getElementById("rankList");
-    const rankTabsEl = document.getElementById("rankTabs");
-    const sourceNote = document.getElementById("sourceNote");
-
-    function renderButtons() {
-      gridEl.innerHTML = CURRENCIES.map(c =>
-        `<button type="button" class="cur-btn ${c.code === selectedCur ? "active" : ""}" data-code="${c.code}">
-          <span>${c.flag} ${c.code}</span>
-          <span class="sub">${c.name}</span>
-        </button>`
-      ).join("");
-    }
-
-    gridEl.addEventListener("click", (e) => {
-      const btn = e.target.closest(".cur-btn");
-      if (!btn) return;
-      selectedCur = btn.dataset.code;
-      renderButtons();
-      if (scores) renderAll();
-      else updateTitleOnly();
-    });
-
-    rankTabsEl.addEventListener("click", (e) => {
-      const btn = e.target.closest(".tab-btn");
-      if (!btn) return;
-      activeTf = btn.dataset.tf;
-      [...rankTabsEl.querySelectorAll(".tab-btn")].forEach(b => b.classList.toggle("active", b === btn));
-      if (scores) renderRanking();
-    });
-
-    rankListEl.addEventListener("click", (e) => {
-      const row = e.target.closest(".rank-row");
-      if (!row) return;
-      selectedCur = row.dataset.code;
-      renderButtons();
-      if (scores) renderAll();
-    });
-
-    function updateTitleOnly() {
-      const meta = CURRENCIES.find(c => c.code === selectedCur);
-      document.getElementById("detailTitle").textContent = `${meta.flag} ${meta.code}（${meta.name}）の詳細`;
-    }
-
-    function fmtDate(d) {
-      return d.toISOString().slice(0, 10);
-    }
-
-    function showFallbackNotice(msg) {
-      errorBox.style.display = "block";
-      errorBox.textContent = msg;
-      statusBadge.textContent = "代替API取得済";
-      statusBadge.className = "status-badge fallback";
-    }
-
-    function showError(msg) {
-      errorBox.style.display = "block";
-      errorBox.textContent = msg;
-      statusBadge.textContent = "取得失敗";
-      statusBadge.className = "status-badge err";
-    }
-
-    function clearError() {
-      errorBox.style.display = "none";
-      errorBox.textContent = "";
-    }
-
-    function normalizeMap(rawMap) {
-      const vals = Object.values(rawMap);
-      const maxAbs = Math.max(...vals.map(v => Math.abs(v)), 0.0001);
-      const out = {};
-      for (const [k, v] of Object.entries(rawMap)) {
-        out[k] = Math.max(-100, Math.min(100, Math.round((v / maxAbs) * 95)));
-      }
-      return out;
-    }
-
-    function calcRelativeStrength(ratesStart, ratesEnd) {
-      const chgVsUsd = { USD: 0 };
-      for (const c of CURRENCIES) {
-        if (c.code === "USD") continue;
-        const r0 = ratesStart[c.code];
-        const r1 = ratesEnd[c.code];
-        chgVsUsd[c.code] = (r0 && r1) ? ((r0 / r1) - 1) * 100 : 0;
-      }
-      const avg = Object.values(chgVsUsd).reduce((a, b) => a + b, 0) / CURRENCIES.length;
-      const rel = {};
-      for (const c of CURRENCIES) rel[c.code] = chgVsUsd[c.code] - avg;
-      return normalizeMap(rel);
-    }
-
-    async function fetchJsonWithTimeout(url, timeoutMs = 10000) {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
-      try {
-        const res = await fetch(url, { signal: controller.signal });
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status} (${res.statusText || "応答エラー"})`);
-        }
-        return await res.json();
-      } finally {
-        clearTimeout(timer);
-      }
-    }
-
-    function buildScoresFromSnapshot(rates) {
-      // open.er-api.com は最新スナップショットのみのため、履歴が必要な月足・週足は0（未取得）とする
-      const logDev = { USD: 0 };
-      for (const c of CURRENCIES) {
-        if (c.code === "USD") continue;
-        const r = rates[c.code];
-        logDev[c.code] = r ? Math.log(1 / r) : 0;
-      }
-      const avg = Object.values(logDev).reduce((a, b) => a + b, 0) / CURRENCIES.length;
-      const rel = {};
-      for (const c of CURRENCIES) rel[c.code] = logDev[c.code] - avg;
-      const d = normalizeMap(rel);
-
-      const out = {};
-      for (const c of CURRENCIES) {
-        const code = c.code;
-        const h4 = Math.round(d[code] * 0.7);
-        out[code] = { m: 0, w: 0, d: d[code], h4, total: Math.round(d[code] * 0.6 + h4 * 0.4) };
-      }
-      return out;
-    }
-
-    async function fetchRealData() {
-      scanBtn.disabled = true;
-      scanBtn.textContent = "実データを取得中...";
-      clearError();
-
-      const end = new Date();
-      const start = new Date();
-      start.setDate(end.getDate() - 45);
-      const frankfurterUrl = `https://api.frankfurter.app/${fmtDate(start)}..${fmtDate(end)}?from=USD&to=EUR,JPY,GBP,AUD,NZD,CAD,CHF`;
-      const fallbackUrl = "https://open.er-api.com/v6/latest/USD";
-
-      try {
-        const data = await fetchJsonWithTimeout(frankfurterUrl);
-        const dates = Object.keys(data.rates || {}).sort();
-        if (dates.length < 3) {
-          throw new Error("取得できた営業日データが不足しています。");
-        }
-
-        const latestDate = dates[dates.length - 1];
-        const prevDate = dates[dates.length - 2];
-        const prev2Date = dates[Math.max(0, dates.length - 3)];
-        const weekDate = dates[Math.max(0, dates.length - 6)];
-        const monthDate = dates[0];
-
-        const m = calcRelativeStrength(data.rates[monthDate], data.rates[latestDate]);
-        const w = calcRelativeStrength(data.rates[weekDate], data.rates[latestDate]);
-        const d = calcRelativeStrength(data.rates[prevDate], data.rates[latestDate]);
-        const dPrev = calcRelativeStrength(data.rates[prev2Date], data.rates[prevDate]);
-
-        scores = {};
-        for (const c of CURRENCIES) {
-          const code = c.code;
-          const h4 = Math.max(-100, Math.min(100, Math.round(d[code] * 0.7 + (d[code] - dPrev[code]) * 0.45)));
-          const total = Math.round(m[code] * 0.25 + w[code] * 0.25 + d[code] * 0.25 + h4 * 0.25);
-          scores[code] = { m: m[code], w: w[code], d: d[code], h4, total };
-        }
-
-        statusBadge.textContent = "実データ取得済";
-        statusBadge.className = "status-badge live";
-        asOfText.textContent = `基準日: ${latestDate}`;
-        sourceNote.textContent = "* Frankfurter API（履歴取得）ベース。4H足は直近の日足変化の傾きから算出した参考値です。";
-        renderAll();
-      } catch (frankfurterErr) {
-        try {
-          const alt = await fetchJsonWithTimeout(fallbackUrl);
-          if (!alt || alt.result !== "success" || !alt.rates) {
-            throw new Error(alt?.["error-type"] || "代替APIの応答形式が不正です。");
-          }
-          scores = buildScoresFromSnapshot(alt.rates);
-          const updateDate = (alt.time_last_update_utc || "").slice(0, 16) || "最新";
-          asOfText.textContent = `基準: ${updateDate}`;
-          sourceNote.textContent = "* open.er-api.com（最新レート切替）で表示中。履歴未取得のため月足・週足は0固定、日足・4H足はUSD基準の相対偏差です。";
-          showFallbackNotice(
-            `Frankfurter APIに失敗したため open.er-api.com へ切り替えました（元エラー: ${frankfurterErr.name === "AbortError" ? "タイムアウト" : frankfurterErr.message}）。`
-          );
-          renderAll();
-        } catch (altErr) {
-          const fMsg = frankfurterErr.name === "AbortError" ? "タイムアウト" : frankfurterErr.message;
-          const aMsg = altErr.name === "AbortError" ? "タイムアウト" : altErr.message;
-          showError(`両方のAPIで取得に失敗しました。Frankfurter: ${fMsg} / open.er-api.com: ${aMsg}`);
-        }
-      } finally {
-        scanBtn.disabled = false;
-        scanBtn.textContent = "調査する（実データ取得）";
-      }
-    }
-
-    function setLed(el, val) {
-      el.className = "led " + (val >= 20 ? "bull" : val <= -20 ? "bear" : "flat");
-    }
-
-    function setBar(el, val) {
-      const pct = Math.min(50, Math.abs(val) / 2);
-      if (val >= 0) {
-        el.style.left = "50%";
-        el.style.width = `${pct}%`;
-        el.style.background = "var(--green)";
-      } else {
-        el.style.left = `${50 - pct}%`;
-        el.style.width = `${pct}%`;
-        el.style.background = "var(--red)";
-      }
-    }
-
-    function fmtScore(v) { return (v > 0 ? "+" : "") + v; }
-
-    function renderAll() {
-      updateTitleOnly();
-      const s = scores[selectedCur];
-      document.getElementById("detailScore").textContent = `総合 ${fmtScore(s.total)}`;
-
-      const deg = (s.total / 100) * 85;
-      document.getElementById("needle").setAttribute("transform", `rotate(${deg} 120 120)`);
-
-      const vb = document.getElementById("verdictBadge");
-      if (s.total >= 25) {
-        vb.textContent = "強い買い優位";
-        vb.className = "verdict buy";
-      } else if (s.total <= -25) {
-        vb.textContent = "強い売り優位";
-        vb.className = "verdict sell";
-      } else {
-        vb.textContent = "様子見・レンジ";
-        vb.className = "verdict wait";
-      }
-
-      setLed(document.getElementById("ledM"), s.m);
-      setLed(document.getElementById("ledW"), s.w);
-      setLed(document.getElementById("ledD"), s.d);
-      setLed(document.getElementById("ledH4"), s.h4);
-
-      document.getElementById("valM").textContent = fmtScore(s.m);
-      document.getElementById("valW").textContent = fmtScore(s.w);
-      document.getElementById("valD").textContent = fmtScore(s.d);
-      document.getElementById("valH4").textContent = fmtScore(s.h4);
-
-      document.getElementById("bValM").textContent = fmtScore(s.m);
-      document.getElementById("bValW").textContent = fmtScore(s.w);
-      document.getElementById("bValD").textContent = fmtScore(s.d);
-      document.getElementById("bValH4").textContent = fmtScore(s.h4);
-
-      setBar(document.getElementById("barM"), s.m);
-      setBar(document.getElementById("barW"), s.w);
-      setBar(document.getElementById("barD"), s.d);
-      setBar(document.getElementById("barH4"), s.h4);
-
-      const vals = [s.m, s.w, s.d, s.h4];
-      const commentEl = document.getElementById("mtfComment");
-      if (vals.every(v => v >= 20)) commentEl.textContent = "全時間足が上昇方向で完全一致しています（強いトレンド）。";
-      else if (vals.every(v => v <= -20)) commentEl.textContent = "全時間足が下降方向で完全一致しています（強い売りトレンド）。";
-      else if (s.m >= 20 && s.w >= 20 && s.d >= 20 && Math.abs(s.h4) < 20) commentEl.textContent = "上位足は強気・4H足が調整中です（押し目買い候補）。";
-      else if (s.m <= -20 && s.w <= -20 && s.d <= -20 && Math.abs(s.h4) < 20) commentEl.textContent = "上位足は弱気・4H足が調整中です（戻り売り候補）。";
-      else commentEl.textContent = "時間足ごとの方向が混在しています。無理なエントリーは控えましょう。";
-
-      const sortedAll = [...CURRENCIES].sort((a, b) => scores[b.code].total - scores[a.code].total);
-      document.getElementById("bestPair").textContent = `${sortedAll[0].code} / ${sortedAll[sortedAll.length - 1].code}`;
-
-      renderRanking();
-    }
-
-    function renderRanking() {
-      const sorted = [...CURRENCIES].sort((a, b) => scores[b.code][activeTf] - scores[a.code][activeTf]);
-      rankListEl.innerHTML = sorted.map((c, idx) => {
-        const val = scores[c.code][activeTf];
-        const color = val >= 20 ? "#86efac" : val <= -20 ? "#fca5a5" : "#fde047";
-        return `<div class="rank-row ${c.code === selectedCur ? "selected" : ""}" data-code="${c.code}">
-          <div class="rank-left">
-            <span class="rank-num">${idx + 1}</span>
-            <span>${c.flag}</span>
-            <span>${c.code}</span>
-            <span style="font-size:11px;color:#94a3b8;font-weight:400;">${c.name}</span>
+      <div class="space-y-4">
+        <!-- Mode Toggle -->
+        <div class="p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800 flex items-center justify-between">
+          <div>
+            <p class="text-sm font-semibold text-white">デモモード（ダミーデータ）</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">APIキーなしで動作・画面確認ができます</p>
           </div>
-          <div class="rank-score" style="color:${color};">${fmtScore(val)}</div>
-        </div>`;
-      }).join("");
-    }
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input id="settingDemoMode" type="checkbox" class="sr-only peer">
+            <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
+          </label>
+        </div>
 
-    scanBtn.addEventListener("click", fetchRealData);
-    renderButtons();
-    updateTitleOnly();
+        <!-- Twelve Data API Key -->
+        <div>
+          <label for="settingApiKey" class="block text-xs font-semibold text-slate-300 mb-1.5">
+            Twelve Data APIキー（無料プラン）
+          </label>
+          <input id="settingApiKey" type="password" autocomplete="off" placeholder="ここにAPIキーを入力" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 font-mono">
+          <p class="text-[11px] text-slate-400 mt-1.5 leading-relaxed">
+            キーはこの端末のブラウザ（localStorage）にのみ保存されます。無料枠は <strong class="text-slate-300">1日800回 / 1分8回</strong> までです。
+          </p>
+        </div>
+
+        <!-- Swing N Parameter -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="settingSwingN" class="text-xs font-semibold text-slate-300">
+              スイング（山・谷）判定幅（前後N本）
+            </label>
+            <span id="settingSwingNVal" class="text-sm font-bold text-emerald-400 font-mono">4本</span>
+          </div>
+          <input id="settingSwingN" type="range" min="2" max="6" step="1" value="4" class="w-full accent-emerald-500 h-2 bg-slate-800 rounded-lg cursor-pointer">
+          <div class="flex justify-between text-[10px] text-slate-500 mt-1 font-mono">
+            <span>2 (敏感)</span>
+            <span>4 (推奨)</span>
+            <span>6 (慎重)</span>
+          </div>
+        </div>
+
+        <!-- Quota Reset Info -->
+        <div class="p-3 rounded-xl bg-slate-950/60 border border-slate-800/80 flex items-center justify-between text-xs">
+          <span class="text-slate-400">本日のAPI消費カウンター (UTCリセット)</span>
+          <button id="resetQuotaBtn" type="button" class="text-rose-400 hover:text-rose-300 font-semibold underline underline-offset-2">
+            リセット
+          </button>
+        </div>
+
+        <!-- Save Button -->
+        <button id="saveSettingsBtn" type="button" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm shadow-lg shadow-emerald-500/20 transition active:scale-95">
+          設定を保存して再判定
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Detail Modal (Swing History + Mini Body Chart) -->
+  <div id="detailModal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-t-3xl sm:rounded-3xl p-4 shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 id="detailPairTitle" class="text-lg font-extrabold text-white tracking-tight">USD/JPY</h2>
+            <span id="detailSignalBadge" class="px-2 py-0.5 rounded-md text-[11px] font-bold"></span>
+          </div>
+          <p id="detailUpdatedAt" class="text-[11px] text-slate-400 mt-0.5 font-mono"></p>
+        </div>
+        <button id="closeDetailBtn" type="button" class="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Entry Check Guide (Shown for active signals) -->
+      <div id="detailGuideBox" class="hidden mt-3 p-3 rounded-xl border text-xs leading-relaxed">
+        <p class="font-bold mb-0.5">手動チェックガイド</p>
+        <p id="detailGuideText"></p>
+      </div>
+
+      <!-- Timeframe Tabs -->
+      <div class="flex bg-slate-950 p-1 rounded-xl mt-3 mb-3 border border-slate-800">
+        <button id="detailTab30m" type="button" class="flex-1 py-2 rounded-lg text-xs font-bold transition">30M足 (エントリー探索)</button>
+        <button id="detailTab4h" type="button" class="flex-1 py-2 rounded-lg text-xs font-bold transition">4H足 (環境認識)</button>
+      </div>
+
+      <!-- Trend Summary in Modal -->
+      <div class="flex items-center justify-between bg-slate-950/70 border border-slate-800 rounded-xl px-3 py-2 mb-3 text-xs">
+        <span class="text-slate-400">ダウ判定 (実体ベース)</span>
+        <span id="detailTfTrend" class="font-bold"></span>
+      </div>
+
+      <!-- Canvas Mini Chart -->
+      <div class="bg-slate-950 border border-slate-800 rounded-2xl p-2 mb-3">
+        <div class="flex items-center justify-between text-[10px] text-slate-400 px-1 mb-1">
+          <span>直近ローソク足 (実体スイングHigh/Lowをマーク)</span>
+          <span class="flex items-center gap-2">
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>山</span>
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-400 inline-block"></span>谷</span>
+          </span>
+        </div>
+        <canvas id="detailChartCanvas" class="w-full h-44 block rounded-lg"></canvas>
+      </div>
+
+      <!-- Swing History Lists -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
+          <p class="text-[11px] font-bold text-emerald-400 mb-1.5 flex items-center justify-between">
+            <span>直近の山 (High)</span>
+            <span id="detailHighDiff" class="text-[10px] font-mono"></span>
+          </p>
+          <ul id="detailHighList" class="space-y-1 text-[11px] font-mono text-slate-200"></ul>
+        </div>
+        <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
+          <p class="text-[11px] font-bold text-rose-400 mb-1.5 flex items-center justify-between">
+            <span>直近の谷 (Low)</span>
+            <span id="detailLowDiff" class="text-[10px] font-mono"></span>
+          </p>
+          <ul id="detailLowList" class="space-y-1 text-[11px] font-mono text-slate-200"></ul>
+        </div>
+      </div>
+
+      <button id="detailRefreshSingleBtn" type="button" class="mt-4 w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+        </svg>
+        <span>この通貨ペアだけ最新取得</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- JavaScript Application Logic -->
+  <script>
+    (() => {
+      // ============================================================
+      // 1. Constants & Storage Keys
+      // ============================================================
+      const PAIRS = ['USD/JPY', 'EUR/USD', 'GBP/JPY', 'EUR/JPY', 'AUD/USD', 'GBP/USD'];
+      const STORAGE_KEYS = {
+        API_KEY: 'fx_dow_api_key',
+        DEMO_MODE: 'fx_dow_demo_mode',
+        SWING_N: 'fx_dow_swing_n',
+        ONLY_30M: 'fx_dow_only_30m',
+        QUOTA: 'fx_dow_api_quota',
+        CACHE: 'fx_dow_candle_cache'
+      };
+      const RATE_LIMIT_PER_MIN = 8;
+      const DAILY_LIMIT = 800;
+      const OUTPUT_SIZE = 70; // Sufficient bars to find swing highs/lows reliably
+
+      // ============================================================
+      // 2. App State
+      // ============================================================
+      const state = {
+        apiKey: localStorage.getItem(STORAGE_KEYS.API_KEY) || '',
+        demoMode: localStorage.getItem(STORAGE_KEYS.DEMO_MODE) !== 'false', // Default true until user adds key
+        swingN: parseInt(localStorage.getItem(STORAGE_KEYS.SWING_N) || '4', 10),
+        only30m: localStorage.getItem(STORAGE_KEYS.ONLY_30M) === 'true',
+        filter: 'all', // 'all' | 'signal'
+        isFetching: false,
+        dataCache: loadCache(), // { "USD/JPY": { h4: { candles, updatedAt }, m30: { candles, updatedAt } } }
+        analyses: {},           // Computed Dow analysis per pair
+        detailPair: null,
+        detailTf: '30m'
+      };
+
+      // If user already has an API key saved and never toggled demo explicitly, keep current setting
+      if (!localStorage.getItem(STORAGE_KEYS.DEMO_MODE) && state.apiKey) {
+        state.demoMode = false;
+      }
+
+      // ============================================================
+      // 3. Helper Functions (Storage, Quota, Formatting)
+      // ============================================================
+      function getUtcDateString() {
+        return new Date().toISOString().slice(0, 10);
+      }
+
+      function getQuota() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.QUOTA);
+          const today = getUtcDateString();
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed.date === today) return parsed.count || 0;
+          }
+        } catch (e) {}
+        return 0;
+      }
+
+      function incrementQuota(amount = 1) {
+        const today = getUtcDateString();
+        const next = getQuota() + amount;
+        localStorage.setItem(STORAGE_KEYS.QUOTA, JSON.stringify({ date: today, count: next }));
+        updateQuotaUI();
+      }
+
+      function resetQuota() {
+        localStorage.setItem(STORAGE_KEYS.QUOTA, JSON.stringify({ date: getUtcDateString(), count: 0 }));
+        updateQuotaUI();
+      }
+
+      function loadCache() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.CACHE);
+          return raw ? JSON.parse(raw) : {};
+        } catch (e) {
+          return {};
+        }
+      }
+
+      function saveCache() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.CACHE, JSON.stringify(state.dataCache));
+        } catch (e) {}
+      }
+
+      function decimalsForPair(pair) {
+        return pair.endsWith('JPY') ? 3 : 5;
+      }
+
+      function formatPrice(pair, val) {
+        if (val === null || val === undefined || isNaN(val)) return '-';
+        return Number(val).toFixed(decimalsForPair(pair));
+      }
+
+      function formatTime(isoStr) {
+        if (!isoStr) return '--:--';
+        const d = new Date(isoStr);
+        if (isNaN(d.getTime())) return isoStr;
+        const hh = String(d.getHours()).padStart(2, '0');
+        const mm = String(d.getMinutes()).padStart(2, '0');
+        return `${hh}:${mm}`;
+      }
+
+      function formatCandleLabel(dtStr) {
+        if (!dtStr) return '';
+        // "2026-12-27 14:30:00" -> "12/27 14:30"
+        const parts = dtStr.split(' ');
+        const datePart = (parts[0] || '').slice(5).replace('-', '/');
+        const timePart = (parts[1] || '').slice(0, 5);
+        return timePart ? `${datePart} ${timePart}` : datePart;
+      }
+
+      function sleep(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+      }
+
+      // ============================================================
+      // 4. Dow Theory Calculation Engine (Body-based)
+      // ============================================================
+      /**
+       * Calculates body-based Swing Highs / Lows and Dow Theory trend.
+       * @param {Array} candles - Oldest -> Newest [{ datetime, open, high, low, close }]
+       * @param {number} n - Bars on each side (default 4)
+       */
+      function analyzeDowTheory(candles, n = 4) {
+        if (!candles || candles.length < n * 2 + 3) {
+          return { trend: 'RANGE', highs: [], lows: [], candles: candles || [] };
+        }
+
+        const withBody = candles.map((c, idx) => ({
+          ...c,
+          idx,
+          bodyHigh: Math.max(c.open, c.close),
+          bodyLow: Math.min(c.open, c.close)
+        }));
+
+        const highs = [];
+        const lows = [];
+
+        for (let i = n; i < withBody.length - n; i++) {
+          const cur = withBody[i];
+          let isHigh = true;
+          let isLow = true;
+
+          for (let j = i - n; j <= i + n; j++) {
+            if (i === j) continue;
+            if (withBody[j].bodyHigh >= cur.bodyHigh) isHigh = false;
+            if (withBody[j].bodyLow <= cur.bodyLow) isLow = false;
+            if (!isHigh && !isLow) break;
+          }
+
+          if (isHigh) {
+            highs.push({ idx: i, price: cur.bodyHigh, datetime: cur.datetime });
+          }
+          if (isLow) {
+            lows.push({ idx: i, price: cur.bodyLow, datetime: cur.datetime });
+          }
+        }
+
+        let trend = 'RANGE';
+        let highTrend = 'FLAT';
+        let lowTrend = 'FLAT';
+
+        if (highs.length >= 2) {
+          const hPrev = highs[highs.length - 2].price;
+          const hLast = highs[highs.length - 1].price;
+          highTrend = hLast > hPrev ? 'UP' : (hLast < hPrev ? 'DOWN' : 'FLAT');
+        }
+        if (lows.length >= 2) {
+          const lPrev = lows[lows.length - 2].price;
+          const lLast = lows[lows.length - 1].price;
+          lowTrend = lLast > lPrev ? 'UP' : (lLast < lPrev ? 'DOWN' : 'FLAT');
+        }
+
+        if (highTrend === 'UP' && lowTrend === 'UP') {
+          trend = 'UP';
+        } else if (highTrend === 'DOWN' && lowTrend === 'DOWN') {
+          trend = 'DOWN';
+        } else {
+          trend = 'RANGE';
+        }
+
+        return {
+          trend,
+          highTrend,
+          lowTrend,
+          highs,
+          lows,
+          lastHigh: highs.length ? highs[highs.length - 1] : null,
+          lastLow: lows.length ? lows[lows.length - 1] : null,
+          candles: withBody
+        };
+      }
+
+      function computePairAnalysis(pair) {
+        const entry = state.dataCache[pair] || {};
+        const h4Candles = entry.h4?.candles || [];
+        const m30Candles = entry.m30?.candles || [];
+
+        const h4 = analyzeDowTheory(h4Candles, state.swingN);
+        const m30 = analyzeDowTheory(m30Candles, state.swingN);
+
+        let signal = 'WAIT';
+        if (h4.trend === 'UP' && m30.trend === 'UP') signal = 'BUY';
+        else if (h4.trend === 'DOWN' && m30.trend === 'DOWN') signal = 'SELL';
+
+        const updatedAt = entry.m30?.updatedAt || entry.h4?.updatedAt || null;
+        state.analyses[pair] = { pair, h4, m30, signal, updatedAt };
+      }
+
+      function recomputeAllAnalyses() {
+        PAIRS.forEach(pair => computePairAnalysis(pair));
+      }
+
+      // ============================================================
+      // 5. Demo Data Generator (Realistic Trending / Ranging Waves)
+      // ============================================================
+      function generateMockCandles(pair, trendMode, timeframeLabel, count = 68) {
+        const isJpy = pair.endsWith('JPY');
+        const basePrices = {
+          'USD/JPY': 156.40,
+          'EUR/USD': 1.0450,
+          'GBP/JPY': 196.20,
+          'EUR/JPY': 163.50,
+          'AUD/USD': 0.6250,
+          'GBP/USD': 1.2550
+        };
+        const base = basePrices[pair] || 100.0;
+        const step = isJpy ? 0.14 : 0.0012;
+        const waveAmp = isJpy ? 0.55 : 0.0042;
+        const candles = [];
+        const now = Date.now();
+        const tfMs = timeframeLabel === '4h' ? 4 * 60 * 60 * 1000 : 30 * 60 * 1000;
+
+        let slope = 0;
+        if (trendMode === 'UP') slope = step * 0.42;
+        else if (trendMode === 'DOWN') slope = -step * 0.42;
+        else slope = 0;
+
+        let prevClose = base - slope * (count / 2);
+
+        for (let i = 0; i < count; i++) {
+          const dt = new Date(now - (count - 1 - i) * tfMs);
+          const dtStr = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}:00`;
+
+          // Clear periodic swing wave every ~14 bars so N=4 detects clean peaks & valleys
+          const wave = Math.sin((i / 14) * Math.PI * 2) * waveAmp;
+          const noise = (Math.random() - 0.5) * step * 0.65;
+          const targetClose = (base - slope * (count / 2)) + slope * i + wave + noise;
+
+          const open = prevClose;
+          const close = targetClose;
+          const bodyMax = Math.max(open, close);
+          const bodyMin = Math.min(open, close);
+          const high = bodyMax + Math.random() * step * 0.5;
+          const low = bodyMin - Math.random() * step * 0.5;
+
+          candles.push({
+            datetime: dtStr,
+            open: Number(open.toFixed(decimalsForPair(pair))),
+            high: Number(high.toFixed(decimalsForPair(pair))),
+            low: Number(low.toFixed(decimalsForPair(pair))),
+            close: Number(close.toFixed(decimalsForPair(pair)))
+          });
+          prevClose = close;
+        }
+        return candles;
+      }
+
+      function populateDemoData() {
+        // Assign realistic mix so user immediately sees BUY READY, SELL READY, and WAIT cards
+        const scenarios = {
+          'USD/JPY': { h4: 'UP', m30: 'UP' },      // BUY READY
+          'EUR/USD': { h4: 'DOWN', m30: 'DOWN' },  // SELL READY
+          'GBP/JPY': { h4: 'UP', m30: 'RANGE' },   // WAIT
+          'EUR/JPY': { h4: 'UP', m30: 'DOWN' },    // WAIT
+          'AUD/USD': { h4: 'RANGE', m30: 'UP' },   // WAIT
+          'GBP/USD': { h4: 'DOWN', m30: 'DOWN' }   // SELL READY
+        };
+        const nowIso = new Date().toISOString();
+        PAIRS.forEach(pair => {
+          const s = scenarios[pair];
+          state.dataCache[pair] = {
+            h4: { candles: generateMockCandles(pair, s.h4, '4h'), updatedAt: nowIso },
+            m30: { candles: generateMockCandles(pair, s.m30, '30min'), updatedAt: nowIso }
+          };
+        });
+        recomputeAllAnalyses();
+        renderAll();
+      }
+
+      // ============================================================
+      // 6. Twelve Data API Fetching with Rate Limit Protection
+      // ============================================================
+      async function fetchTwelveData(pair, interval) {
+        const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(pair)}&interval=${interval}&outputsize=${OUTPUT_SIZE}&apikey=${encodeURIComponent(state.apiKey)}`;
+        const res = await fetch(url);
+        if (!res.ok) {
+          throw new Error(`HTTPエラー (${res.status})`);
+        }
+        const json = await res.json();
+        if (json.status === 'error') {
+          throw new Error(json.message || 'APIエラーが発生しました');
+        }
+        if (!Array.isArray(json.values) || json.values.length === 0) {
+          throw new Error('ローソク足データが空です');
+        }
+        incrementQuota(1);
+        // Twelve Data returns newest first -> reverse to oldest first
+        return json.values
+          .slice()
+          .reverse()
+          .map(v => ({
+            datetime: v.datetime,
+            open: parseFloat(v.open),
+            high: parseFloat(v.high),
+            low: parseFloat(v.low),
+            close: parseFloat(v.close)
+          }));
+      }
+
+      function showBanner(text, type = 'info', badge = '', spinner = false) {
+        const banner = document.getElementById('statusBanner');
+        const textEl = document.getElementById('statusBannerText');
+        const badgeEl = document.getElementById('statusBannerBadge');
+        const spinEl = document.getElementById('bannerSpinner');
+
+        banner.className = 'mb-3 rounded-xl px-3 py-2.5 text-xs font-medium border flex items-center justify-between gap-2 ';
+        if (type === 'error') {
+          banner.className += 'bg-rose-950/60 border-rose-800/80 text-rose-200';
+        } else if (type === 'success') {
+          banner.className += 'bg-emerald-950/60 border-emerald-800/80 text-emerald-200';
+        } else if (type === 'warn') {
+          banner.className += 'bg-amber-950/60 border-amber-800/80 text-amber-200';
+        } else {
+          banner.className += 'bg-slate-900 border-slate-700 text-slate-200';
+        }
+
+        textEl.textContent = text;
+        badgeEl.textContent = badge;
+        spinEl.classList.toggle('hidden', !spinner);
+      }
+
+      function hideBanner() {
+        document.getElementById('statusBanner').classList.add('hidden');
+      }
+
+      async function countdownWait(seconds, reasonText) {
+        for (let s = seconds; s > 0; s--) {
+          showBanner(reasonText, 'warn', `残り ${s}秒`, true);
+          await sleep(1000);
+        }
+      }
+
+      async function refreshAllPairs() {
+        if (state.isFetching) return;
+
+        if (state.demoMode) {
+          showBanner('デモデータを再生成しました', 'success');
+          populateDemoData();
+          setTimeout(hideBanner, 2500);
+          return;
+        }
+
+        if (!state.apiKey) {
+          showBanner('APIキーが未設定です。設定画面から入力するかデモモードをご利用ください。', 'warn');
+          openSettings();
+          return;
+        }
+
+        state.isFetching = true;
+        setRefreshingUI(true);
+
+        // Build task queue
+        const tasks = [];
+        PAIRS.forEach(pair => {
+          const hasH4Cache = !!(state.dataCache[pair]?.h4?.candles?.length);
+          if (!state.only30m || !hasH4Cache) {
+            tasks.push({ pair, interval: '4h', key: 'h4' });
+          }
+          tasks.push({ pair, interval: '30min', key: 'm30' });
+        });
+
+        let reqInMinute = 0;
+        let completed = 0;
+        let errors = [];
+
+        try {
+          for (let i = 0; i < tasks.length; i++) {
+            const task = tasks[i];
+
+            if (reqInMinute >= RATE_LIMIT_PER_MIN) {
+              await countdownWait(62, '無料枠制限（1分8回）のため自動待機中...');
+              reqInMinute = 0;
+            }
+
+            showBanner(`${task.pair} (${task.interval === '4h' ? '4H' : '30M'}) を取得中...`, 'info', `${completed + 1}/${tasks.length}`, true);
+
+            try {
+              const candles = await fetchTwelveData(task.pair, task.interval);
+              if (!state.dataCache[task.pair]) state.dataCache[task.pair] = {};
+              state.dataCache[task.pair][task.key] = {
+                candles,
+                updatedAt: new Date().toISOString()
+              };
+              computePairAnalysis(task.pair);
+              saveCache();
+              renderAll();
+            } catch (err) {
+              errors.push(`${task.pair}(${task.key}): ${err.message}`);
+            }
+
+            reqInMinute++;
+            completed++;
+            // Slight spacing between requests
+            if (i < tasks.length - 1 && reqInMinute < RATE_LIMIT_PER_MIN) {
+              await sleep(250);
+            }
+          }
+
+          if (errors.length > 0) {
+            showBanner(`一部取得失敗 (${errors.length}件): ${errors[0]}`, 'error');
+          } else {
+            showBanner(`全6ペアの更新が完了しました (${tasks.length}リクエスト)`, 'success');
+            setTimeout(hideBanner, 3500);
+          }
+        } finally {
+          state.isFetching = false;
+          setRefreshingUI(false);
+        }
+      }
+
+      async function refreshSinglePair(pair) {
+        if (state.isFetching) return;
+
+        if (state.demoMode) {
+          const modes = ['UP', 'DOWN', 'RANGE'];
+          const pick = () => modes[Math.floor(Math.random() * modes.length)];
+          const nowIso = new Date().toISOString();
+          state.dataCache[pair] = {
+            h4: { candles: generateMockCandles(pair, pick(), '4h'), updatedAt: nowIso },
+            m30: { candles: generateMockCandles(pair, pick(), '30min'), updatedAt: nowIso }
+          };
+          computePairAnalysis(pair);
+          renderAll();
+          if (state.detailPair === pair) renderDetailModal();
+          showBanner(`${pair} のデモデータを更新しました`, 'success');
+          setTimeout(hideBanner, 2200);
+          return;
+        }
+
+        if (!state.apiKey) {
+          showBanner('APIキーが未設定です。設定画面から入力してください。', 'warn');
+          openSettings();
+          return;
+        }
+
+        state.isFetching = true;
+        setRefreshingUI(true);
+
+        try {
+          const hasH4Cache = !!(state.dataCache[pair]?.h4?.candles?.length);
+          const fetchH4 = !state.only30m || !hasH4Cache;
+
+          if (fetchH4) {
+            showBanner(`${pair} (4H) を取得中...`, 'info', '', true);
+            const h4 = await fetchTwelveData(pair, '4h');
+            if (!state.dataCache[pair]) state.dataCache[pair] = {};
+            state.dataCache[pair].h4 = { candles: h4, updatedAt: new Date().toISOString() };
+          }
+
+          showBanner(`${pair} (30M) を取得中...`, 'info', '', true);
+          const m30 = await fetchTwelveData(pair, '30min');
+          if (!state.dataCache[pair]) state.dataCache[pair] = {};
+          state.dataCache[pair].m30 = { candles: m30, updatedAt: new Date().toISOString() };
+
+          computePairAnalysis(pair);
+          saveCache();
+          renderAll();
+          if (state.detailPair === pair) renderDetailModal();
+
+          showBanner(`${pair} を最新化しました`, 'success');
+          setTimeout(hideBanner, 2500);
+        } catch (err) {
+          showBanner(`${pair} 更新失敗: ${err.message}`, 'error');
+        } finally {
+          state.isFetching = false;
+          setRefreshingUI(false);
+        }
+      }
+
+      function setRefreshingUI(busy) {
+        const btn = document.getElementById('refreshAllBtn');
+        const icon = document.getElementById('refreshAllIcon');
+        btn.disabled = busy;
+        btn.classList.toggle('opacity-60', busy);
+        icon.classList.toggle('animate-spin', busy);
+      }
+
+      // ============================================================
+      // 7. UI Rendering
+      // ============================================================
+      function trendBadgeHtml(trend, labelPrefix = '') {
+        if (trend === 'UP') {
+          return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-bold text-[11px]">${labelPrefix}▲ 上昇</span>`;
+        }
+        if (trend === 'DOWN') {
+          return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-500/15 text-rose-400 border border-rose-500/30 font-bold text-[11px]">${labelPrefix}▼ 下降</span>`;
+        }
+        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-800 text-slate-400 border border-slate-700 font-semibold text-[11px]">${labelPrefix}─ レンジ</span>`;
+      }
+
+      function updateQuotaUI() {
+        const count = getQuota();
+        const pct = Math.min(100, Math.round((count / DAILY_LIMIT) * 100));
+        document.getElementById('apiCountText').textContent = count;
+        const bar = document.getElementById('apiProgressBar');
+        bar.style.width = `${pct}%`;
+        bar.className = 'h-full transition-all duration-300 ' + (
+          pct >= 85 ? 'bg-rose-500' : pct >= 60 ? 'bg-amber-400' : 'bg-emerald-500'
+        );
+
+        const modeDot = document.getElementById('modeDot');
+        const modeLabel = document.getElementById('modeLabel');
+        const demoBtn = document.getElementById('demoToggleBtn');
+
+        if (state.demoMode) {
+          modeDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+          modeLabel.textContent = 'デモモード（ダミーデータ）';
+          demoBtn.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold border border-amber-500/50 bg-amber-500/20 text-amber-300 transition active:scale-95';
+        } else {
+          modeDot.className = 'w-2 h-2 rounded-full bg-emerald-400 pulse-dot';
+          modeLabel.textContent = '本番モード（Twelve Data）';
+          demoBtn.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-slate-700 bg-slate-900 text-slate-400 hover:text-white transition active:scale-95';
+        }
+
+        document.getElementById('swingNDisplay').textContent = state.swingN;
+        document.getElementById('only30mToggle').checked = state.only30m;
+      }
+
+      function renderAll() {
+        updateQuotaUI();
+
+        const container = document.getElementById('pairsContainer');
+        const emptyState = document.getElementById('emptyState');
+
+        const allItems = PAIRS.map(p => state.analyses[p]).filter(Boolean);
+        const signalItems = allItems.filter(a => a.signal === 'BUY' || a.signal === 'SELL');
+
+        document.getElementById('countAll').textContent = allItems.length;
+        document.getElementById('countSignal').textContent = signalItems.length;
+
+        const filterAllBtn = document.getElementById('filterAllBtn');
+        const filterSignalBtn = document.getElementById('filterSignalBtn');
+
+        if (state.filter === 'all') {
+          filterAllBtn.className = 'flex-1 py-2 px-2 rounded-lg text-xs font-bold bg-slate-800 text-white shadow-sm transition';
+          filterSignalBtn.className = 'flex-1 py-2 px-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 transition';
+        } else {
+          filterAllBtn.className = 'flex-1 py-2 px-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 transition';
+          filterSignalBtn.className = 'flex-1 py-2 px-2 rounded-lg text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 shadow-sm transition';
+        }
+
+        const listToRender = state.filter === 'signal' ? signalItems : allItems;
+
+        if (listToRender.length === 0) {
+          container.innerHTML = '';
+          emptyState.classList.remove('hidden');
+          return;
+        }
+        emptyState.classList.add('hidden');
+
+        container.innerHTML = listToRender.map(item => {
+          const isBuy = item.signal === 'BUY';
+          const isSell = item.signal === 'SELL';
+
+          const cardBorder = isBuy
+            ? 'border-emerald-500/50 bg-gradient-to-br from-emerald-950/40 via-slate-900 to-slate-900 shadow-lg shadow-emerald-950/30'
+            : isSell
+              ? 'border-rose-500/50 bg-gradient-to-br from-rose-950/40 via-slate-900 to-slate-900 shadow-lg shadow-rose-950/30'
+              : 'border-slate-800/90 bg-slate-900/80';
+
+          const signalBadge = isBuy
+            ? '<span class="px-2.5 py-1 rounded-lg bg-emerald-500 text-slate-950 font-extrabold text-[11px] tracking-wide shadow shadow-emerald-500/30">買い待機 BUY</span>'
+            : isSell
+              ? '<span class="px-2.5 py-1 rounded-lg bg-rose-500 text-white font-extrabold text-[11px] tracking-wide shadow shadow-rose-500/30">売り待機 SELL</span>'
+              : '<span class="px-2.5 py-1 rounded-lg bg-slate-800 text-amber-300/90 border border-amber-500/20 font-bold text-[11px]">見送り WAIT</span>';
+
+          const lastHigh30 = item.m30.lastHigh ? formatPrice(item.pair, item.m30.lastHigh.price) : '-';
+          const lastLow30 = item.m30.lastLow ? formatPrice(item.pair, item.m30.lastLow.price) : '-';
+
+          const guideHtml = (isBuy || isSell)
+            ? `<div class="mt-2.5 px-2.5 py-1.5 rounded-lg ${isBuy ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-200' : 'bg-rose-500/10 border-rose-500/25 text-rose-200'} border text-[11px] flex items-center gap-1.5">
+                 <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                   <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                   <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                 </svg>
+                 <span>30M足で包み足等の反転サインを目視確認</span>
+               </div>`
+            : '';
+
+          return `
+            <article class="rounded-2xl border p-3.5 transition hover:border-slate-700 ${cardBorder}" data-pair="${item.pair}">
+              <div class="flex items-center justify-between gap-2 cursor-pointer" data-action="detail" data-pair="${item.pair}">
+                <div class="flex items-center gap-2">
+                  <h3 class="text-base font-extrabold text-white tracking-tight">${item.pair}</h3>
+                  ${signalBadge}
+                </div>
+                <button type="button" data-action="refresh" data-pair="${item.pair}" aria-label="${item.pair}を更新" class="p-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white transition active:scale-90">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                  </svg>
+                </button>
+              </div>
+
+              <div class="mt-3 grid grid-cols-2 gap-2 cursor-pointer" data-action="detail" data-pair="${item.pair}">
+                <div class="bg-slate-950/60 rounded-xl px-2.5 py-2 border border-slate-800/80 flex items-center justify-between">
+                  <span class="text-[11px] font-bold text-slate-400">4H</span>
+                  ${trendBadgeHtml(item.h4.trend)}
+                </div>
+                <div class="bg-slate-950/60 rounded-xl px-2.5 py-2 border border-slate-800/80 flex items-center justify-between">
+                  <span class="text-[11px] font-bold text-slate-400">30M</span>
+                  ${trendBadgeHtml(item.m30.trend)}
+                </div>
+              </div>
+
+              <div class="mt-2.5 flex items-center justify-between text-[11px] text-slate-400 font-mono cursor-pointer" data-action="detail" data-pair="${item.pair}">
+                <div class="flex items-center gap-3">
+                  <span>山 <strong class="text-slate-200">${lastHigh30}</strong></span>
+                  <span>谷 <strong class="text-slate-200">${lastLow30}</strong></span>
+                </div>
+                <span class="text-[10px] text-slate-500">更新 ${formatTime(item.updatedAt)}</span>
+              </div>
+
+              ${guideHtml}
+            </article>
+          `;
+        }).join('');
+      }
+
+      // ============================================================
+      // 8. Detail Modal & Canvas Mini Candlestick Chart
+      // ============================================================
+      function openDetailModal(pair) {
+        state.detailPair = pair;
+        state.detailTf = '30m';
+        document.getElementById('detailModal').classList.remove('hidden');
+        renderDetailModal();
+      }
+
+      function closeDetailModal() {
+        document.getElementById('detailModal').classList.add('hidden');
+        state.detailPair = null;
+      }
+
+      function renderDetailModal() {
+        const pair = state.detailPair;
+        if (!pair) return;
+        const analysis = state.analyses[pair];
+        if (!analysis) return;
+
+        document.getElementById('detailPairTitle').textContent = pair;
+        document.getElementById('detailUpdatedAt').textContent = `最終更新: ${formatTime(analysis.updatedAt)}`;
+
+        const badge = document.getElementById('detailSignalBadge');
+        const guideBox = document.getElementById('detailGuideBox');
+        const guideText = document.getElementById('detailGuideText');
+
+        if (analysis.signal === 'BUY') {
+          badge.className = 'px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-emerald-500 text-slate-950';
+          badge.textContent = '買い待機 BUY';
+          guideBox.className = 'mt-3 p-3 rounded-xl border text-xs leading-relaxed bg-emerald-950/50 border-emerald-500/40 text-emerald-200';
+          guideText.textContent = '4H・30Mともに実体ダウが上昇一致しています。証券アプリで30M足の押し目や包み足などの反転サインを目視確認してからエントリーを検討してください。';
+        } else if (analysis.signal === 'SELL') {
+          badge.className = 'px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-rose-500 text-white';
+          badge.textContent = '売り待機 SELL';
+          guideBox.className = 'mt-3 p-3 rounded-xl border text-xs leading-relaxed bg-rose-950/50 border-rose-500/40 text-rose-200';
+          guideText.textContent = '4H・30Mともに実体ダウが下降一致しています。証券アプリで30M足の戻り目や包み足などの反転サインを目視確認してからエントリーを検討してください。';
+        } else {
+          badge.className = 'px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-800 text-amber-300 border border-amber-500/20';
+          badge.textContent = '見送り WAIT';
+          guideBox.className = 'hidden';
+        }
+
+        const tab30 = document.getElementById('detailTab30m');
+        const tab4h = document.getElementById('detailTab4h');
+        if (state.detailTf === '30m') {
+          tab30.className = 'flex-1 py-2 rounded-lg text-xs font-bold bg-slate-800 text-white shadow-sm transition';
+          tab4h.className = 'flex-1 py-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition';
+        } else {
+          tab30.className = 'flex-1 py-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition';
+          tab4h.className = 'flex-1 py-2 rounded-lg text-xs font-bold bg-slate-800 text-white shadow-sm transition';
+        }
+
+        const tfData = state.detailTf === '30m' ? analysis.m30 : analysis.h4;
+        document.getElementById('detailTfTrend').innerHTML = trendBadgeHtml(tfData.trend);
+
+        // Swing Lists (Latest 4)
+        const highDiffEl = document.getElementById('detailHighDiff');
+        const lowDiffEl = document.getElementById('detailLowDiff');
+        highDiffEl.textContent = tfData.highTrend === 'UP' ? '切り上げ ▲' : tfData.highTrend === 'DOWN' ? '切り下げ ▼' : '横ばい';
+        lowDiffEl.textContent = tfData.lowTrend === 'UP' ? '切り上げ ▲' : tfData.lowTrend === 'DOWN' ? '切り下げ ▼' : '横ばい';
+
+        const recentHighs = tfData.highs.slice(-4).reverse();
+        const recentLows = tfData.lows.slice(-4).reverse();
+
+        document.getElementById('detailHighList').innerHTML = recentHighs.length
+          ? recentHighs.map(h => `<li class="flex justify-between"><span>${formatPrice(pair, h.price)}</span><span class="text-slate-500 text-[10px]">${formatCandleLabel(h.datetime).split(' ')[1] || ''}</span></li>`).join('')
+          : '<li class="text-slate-500">検出なし</li>';
+
+        document.getElementById('detailLowList').innerHTML = recentLows.length
+          ? recentLows.map(l => `<li class="flex justify-between"><span>${formatPrice(pair, l.price)}</span><span class="text-slate-500 text-[10px]">${formatCandleLabel(l.datetime).split(' ')[1] || ''}</span></li>`).join('')
+          : '<li class="text-slate-500">検出なし</li>';
+
+        // Draw Canvas Chart after layout
+        requestAnimationFrame(() => drawDetailChart(tfData, pair));
+      }
+
+      function drawDetailChart(tfData, pair) {
+        const canvas = document.getElementById('detailChartCanvas');
+        const ctx = canvas.getContext('2d');
+        const rect = canvas.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        ctx.scale(dpr, dpr);
+
+        const w = rect.width;
+        const h = rect.height;
+        ctx.clearRect(0, 0, w, h);
+
+        const candles = tfData.candles || [];
+        if (candles.length === 0) {
+          ctx.fillStyle = '#64748b';
+          ctx.font = '12px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('データがありません。「更新」を押してください。', w / 2, h / 2);
+          return;
+        }
+
+        const displayCount = Math.min(50, candles.length);
+        const startIdx = candles.length - displayCount;
+        const slice = candles.slice(startIdx);
+
+        let minP = Infinity;
+        let maxP = -Infinity;
+        slice.forEach(c => {
+          if (c.low < minP) minP = c.low;
+          if (c.high > maxP) maxP = c.high;
+        });
+        const pad = (maxP - minP) * 0.12 || 0.001;
+        minP -= pad;
+        maxP += pad;
+
+        const padTop = 14;
+        const padBottom = 14;
+        const padLeft = 6;
+        const padRight = 6;
+        const plotW = w - padLeft - padRight;
+        const plotH = h - padTop - padBottom;
+
+        const yOf = p => padTop + ((maxP - p) / (maxP - minP)) * plotH;
+        const stepX = plotW / displayCount;
+        const bodyW = Math.max(2, stepX * 0.6);
+
+        // Subtle horizontal grid lines
+        ctx.strokeStyle = 'rgba(51, 65, 85, 0.35)';
+        ctx.lineWidth = 1;
+        for (let g = 0; g <= 3; g++) {
+          const y = padTop + (plotH / 3) * g;
+          ctx.beginPath();
+          ctx.moveTo(padLeft, y);
+          ctx.lineTo(w - padRight, y);
+          ctx.stroke();
+        }
+
+        // Draw candles
+        slice.forEach((c, i) => {
+          const cx = padLeft + i * stepX + stepX / 2;
+          const isUp = c.close >= c.open;
+          const color = isUp ? '#10b981' : '#f43f5e';
+
+          // Wick
+          ctx.strokeStyle = isUp ? 'rgba(16, 185, 129, 0.6)' : 'rgba(244, 63, 94, 0.6)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(cx, yOf(c.high));
+          ctx.lineTo(cx, yOf(c.low));
+          ctx.stroke();
+
+          // Body
+          const yTop = yOf(Math.max(c.open, c.close));
+          const yBot = yOf(Math.min(c.open, c.close));
+          const bh = Math.max(1.5, yBot - yTop);
+          ctx.fillStyle = color;
+          ctx.fillRect(cx - bodyW / 2, yTop, bodyW, bh);
+        });
+
+        // Draw Swing High markers
+        tfData.highs.forEach(sh => {
+          if (sh.idx < startIdx) return;
+          const i = sh.idx - startIdx;
+          const cx = padLeft + i * stepX + stepX / 2;
+          const cy = yOf(sh.price) - 5;
+          ctx.fillStyle = '#34d399';
+          ctx.beginPath();
+          ctx.arc(cx, cy, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Draw Swing Low markers
+        tfData.lows.forEach(sl => {
+          if (sl.idx < startIdx) return;
+          const i = sl.idx - startIdx;
+          const cx = padLeft + i * stepX + stepX / 2;
+          const cy = yOf(sl.price) + 5;
+          ctx.fillStyle = '#fb7185';
+          ctx.beginPath();
+          ctx.arc(cx, cy, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      // ============================================================
+      // 9. Settings Modal Handlers
+      // ============================================================
+      function openSettings() {
+        document.getElementById('settingDemoMode').checked = state.demoMode;
+        document.getElementById('settingApiKey').value = state.apiKey;
+        document.getElementById('settingSwingN').value = state.swingN;
+        document.getElementById('settingSwingNVal').textContent = `${state.swingN}本`;
+        document.getElementById('settingsModal').classList.remove('hidden');
+      }
+
+      function closeSettings() {
+        document.getElementById('settingsModal').classList.add('hidden');
+      }
+
+      function saveSettings() {
+        const nextDemo = document.getElementById('settingDemoMode').checked;
+        const nextKey = document.getElementById('settingApiKey').value.trim();
+        const nextN = parseInt(document.getElementById('settingSwingN').value, 10);
+
+        state.demoMode = nextDemo;
+        state.apiKey = nextKey;
+        state.swingN = nextN;
+
+        localStorage.setItem(STORAGE_KEYS.DEMO_MODE, String(nextDemo));
+        localStorage.setItem(STORAGE_KEYS.API_KEY, nextKey);
+        localStorage.setItem(STORAGE_KEYS.SWING_N, String(nextN));
+
+        closeSettings();
+
+        if (state.demoMode) {
+          populateDemoData();
+        } else {
+          recomputeAllAnalyses();
+          renderAll();
+        }
+        showBanner('設定を保存しました', 'success');
+        setTimeout(hideBanner, 2000);
+      }
+
+      // ============================================================
+      // 10. Event Bindings & Boot
+      // ============================================================
+      document.getElementById('openSettingsBtn').addEventListener('click', openSettings);
+      document.getElementById('closeSettingsBtn').addEventListener('click', closeSettings);
+      document.getElementById('saveSettingsBtn').addEventListener('click', saveSettings);
+      document.getElementById('settingSwingN').addEventListener('input', (e) => {
+        document.getElementById('settingSwingNVal').textContent = `${e.target.value}本`;
+      });
+      document.getElementById('resetQuotaBtn').addEventListener('click', () => {
+        resetQuota();
+        showBanner('本日のAPI消費カウンターをリセットしました', 'info');
+        setTimeout(hideBanner, 2200);
+      });
+
+      document.getElementById('demoToggleBtn').addEventListener('click', () => {
+        state.demoMode = !state.demoMode;
+        localStorage.setItem(STORAGE_KEYS.DEMO_MODE, String(state.demoMode));
+        if (state.demoMode) {
+          populateDemoData();
+          showBanner('デモモードに切り替えました（ダミーデータ）', 'warn');
+        } else {
+          state.dataCache = loadCache();
+          recomputeAllAnalyses();
+          renderAll();
+          showBanner('本番モードに切り替えました。「全ペア更新」で最新取得できます。', 'info');
+        }
+        setTimeout(hideBanner, 2800);
+      });
+
+      document.getElementById('only30mToggle').addEventListener('change', (e) => {
+        state.only30m = e.target.checked;
+        localStorage.setItem(STORAGE_KEYS.ONLY_30M, String(state.only30m));
+      });
+
+      document.getElementById('filterAllBtn').addEventListener('click', () => {
+        state.filter = 'all';
+        renderAll();
+      });
+      document.getElementById('filterSignalBtn').addEventListener('click', () => {
+        state.filter = 'signal';
+        renderAll();
+      });
+      document.getElementById('resetFilterBtn').addEventListener('click', () => {
+        state.filter = 'all';
+        renderAll();
+      });
+
+      document.getElementById('refreshAllBtn').addEventListener('click', refreshAllPairs);
+
+      // Delegate card click / single refresh
+      document.getElementById('pairsContainer').addEventListener('click', (e) => {
+        const refreshBtn = e.target.closest('[data-action="refresh"]');
+        if (refreshBtn) {
+          e.stopPropagation();
+          const pair = refreshBtn.getAttribute('data-pair');
+          if (pair) refreshSinglePair(pair);
+          return;
+        }
+        const detailTrigger = e.target.closest('[data-action="detail"]');
+        if (detailTrigger) {
+          const pair = detailTrigger.getAttribute('data-pair');
+          if (pair) openDetailModal(pair);
+        }
+      });
+
+      // Detail modal events
+      document.getElementById('closeDetailBtn').addEventListener('click', closeDetailModal);
+      document.getElementById('detailTab30m').addEventListener('click', () => {
+        state.detailTf = '30m';
+        renderDetailModal();
+      });
+      document.getElementById('detailTab4h').addEventListener('click', () => {
+        state.detailTf = '4h';
+        renderDetailModal();
+      });
+      document.getElementById('detailRefreshSingleBtn').addEventListener('click', () => {
+        if (state.detailPair) refreshSinglePair(state.detailPair);
+      });
+
+      // Close modals on backdrop click
+      document.getElementById('settingsModal').addEventListener('click', (e) => {
+        if (e.target.id === 'settingsModal') closeSettings();
+      });
+      document.getElementById('detailModal').addEventListener('click', (e) => {
+        if (e.target.id === 'detailModal') closeDetailModal();
+      });
+
+      // Resize redraw for detail chart
+      window.addEventListener('resize', () => {
+        if (state.detailPair && state.analyses[state.detailPair]) {
+          const tfData = state.detailTf === '30m' ? state.analyses[state.detailPair].m30 : state.analyses[state.detailPair].h4;
+          drawDetailChart(tfData, state.detailPair);
+        }
+      });
+
+      // Initialize App
+      if (state.demoMode) {
+        populateDemoData();
+      } else {
+        recomputeAllAnalyses();
+        renderAll();
+      }
+    })();
   </script>
 </body>
 </html>
