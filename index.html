@@ -50,6 +50,7 @@
       white-space: nowrap;
     }
     .status-badge.live { color: #86efac; border-color: rgba(34,197,94,0.5); background: rgba(34,197,94,0.12); }
+    .status-badge.fallback { color: #fde047; border-color: rgba(234,179,8,0.5); background: rgba(234,179,8,0.14); }
     .status-badge.err { color: #fca5a5; border-color: rgba(239,68,68,0.5); background: rgba(239,68,68,0.14); }
     main { max-width: 560px; margin: 0 auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
     .error-box {
@@ -242,7 +243,7 @@
 
     <section class="card">
       <div class="card-title">
-        <span id="detailTitle">USD（米ドル）の詳細</span>
+        <span id="detailTitle">🇺🇸 USD（米ドル）の詳細</span>
         <span id="detailScore" style="font-weight:800;color:#fff;">--</span>
       </div>
 
@@ -269,7 +270,7 @@
         <div class="mtf-item"><span style="font-size:11px;color:#94a3b8;">日足</span><div id="ledD" class="led"></div><span id="valD" style="font-size:12px;font-weight:700;">--</span></div>
         <div class="mtf-item"><span style="font-size:11px;color:#94a3b8;">4H足*</span><div id="ledH4" class="led"></div><span id="valH4" style="font-size:12px;font-weight:700;">--</span></div>
       </div>
-      <div id="mtfComment" class="mtf-comment">調査ボタンを押すと実データ（Frankfurter API）から強弱を算出します。</div>
+      <div id="mtfComment" class="mtf-comment">調査ボタンを押すと実データから強弱を算出します。</div>
 
       <div class="bar-list">
         <div class="bar-item">
@@ -294,7 +295,7 @@
         <span style="color:#94a3b8;">狙い目ペア（最強×最弱）</span>
         <strong id="bestPair" style="color:#38bdf8;">--</strong>
       </div>
-      <div class="note">* Frankfurter APIは日足ベースのため、4H足は直近の日足変化の傾きから算出した参考値です。</div>
+      <div id="sourceNote" class="note">* Frankfurter APIは日足ベースのため、4H足は直近の日足変化の傾きから算出した参考値です。</div>
     </section>
 
     <section class="card">
@@ -337,6 +338,7 @@
     const scanBtn = document.getElementById("scanBtn");
     const rankListEl = document.getElementById("rankList");
     const rankTabsEl = document.getElementById("rankTabs");
+    const sourceNote = document.getElementById("sourceNote");
 
     function renderButtons() {
       gridEl.innerHTML = CURRENCIES.map(c =>
@@ -381,6 +383,13 @@
       return d.toISOString().slice(0, 10);
     }
 
+    function showFallbackNotice(msg) {
+      errorBox.style.display = "block";
+      errorBox.textContent = msg;
+      statusBadge.textContent = "代替API取得済";
+      statusBadge.className = "status-badge fallback";
+    }
+
     function showError(msg) {
       errorBox.style.display = "block";
       errorBox.textContent = msg;
@@ -404,7 +413,6 @@
     }
 
     function calcRelativeStrength(ratesStart, ratesEnd) {
-      // ratesはUSD基準（1 USD = x 通貨）なので、各通貨のUSDに対する価値変化率は start/end - 1
       const chgVsUsd = { USD: 0 };
       for (const c of CURRENCIES) {
         if (c.code === "USD") continue;
@@ -418,6 +426,42 @@
       return normalizeMap(rel);
     }
 
+    async function fetchJsonWithTimeout(url, timeoutMs = 10000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, { signal: controller.signal });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status} (${res.statusText || "応答エラー"})`);
+        }
+        return await res.json();
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    function buildScoresFromSnapshot(rates) {
+      // open.er-api.com は最新スナップショットのみのため、履歴が必要な月足・週足は0（未取得）とする
+      const logDev = { USD: 0 };
+      for (const c of CURRENCIES) {
+        if (c.code === "USD") continue;
+        const r = rates[c.code];
+        logDev[c.code] = r ? Math.log(1 / r) : 0;
+      }
+      const avg = Object.values(logDev).reduce((a, b) => a + b, 0) / CURRENCIES.length;
+      const rel = {};
+      for (const c of CURRENCIES) rel[c.code] = logDev[c.code] - avg;
+      const d = normalizeMap(rel);
+
+      const out = {};
+      for (const c of CURRENCIES) {
+        const code = c.code;
+        const h4 = Math.round(d[code] * 0.7);
+        out[code] = { m: 0, w: 0, d: d[code], h4, total: Math.round(d[code] * 0.6 + h4 * 0.4) };
+      }
+      return out;
+    }
+
     async function fetchRealData() {
       scanBtn.disabled = true;
       scanBtn.textContent = "実データを取得中...";
@@ -426,18 +470,11 @@
       const end = new Date();
       const start = new Date();
       start.setDate(end.getDate() - 45);
-      const url = `https://api.frankfurter.app/${fmtDate(start)}..${fmtDate(end)}?from=USD&to=EUR,JPY,GBP,AUD,NZD,CAD,CHF`;
-
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 10000);
+      const frankfurterUrl = `https://api.frankfurter.app/${fmtDate(start)}..${fmtDate(end)}?from=USD&to=EUR,JPY,GBP,AUD,NZD,CAD,CHF`;
+      const fallbackUrl = "https://open.er-api.com/v6/latest/USD";
 
       try {
-        const res = await fetch(url, { signal: controller.signal });
-        clearTimeout(timer);
-        if (!res.ok) {
-          throw new Error(`HTTPエラー ${res.status} (${res.statusText || "応答エラー"})`);
-        }
-        const data = await res.json();
+        const data = await fetchJsonWithTimeout(frankfurterUrl);
         const dates = Object.keys(data.rates || {}).sort();
         if (dates.length < 3) {
           throw new Error("取得できた営業日データが不足しています。");
@@ -454,28 +491,38 @@
         const d = calcRelativeStrength(data.rates[prevDate], data.rates[latestDate]);
         const dPrev = calcRelativeStrength(data.rates[prev2Date], data.rates[prevDate]);
 
-        const h4 = {};
-        for (const c of CURRENCIES) {
-          h4[c.code] = Math.max(-100, Math.min(100, Math.round(d[c.code] * 0.7 + (d[c.code] - dPrev[c.code]) * 0.45)));
-        }
-
         scores = {};
         for (const c of CURRENCIES) {
           const code = c.code;
-          const total = Math.round(m[code] * 0.25 + w[code] * 0.25 + d[code] * 0.25 + h4[code] * 0.25);
-          scores[code] = { m: m[code], w: w[code], d: d[code], h4: h4[code], total };
+          const h4 = Math.max(-100, Math.min(100, Math.round(d[code] * 0.7 + (d[code] - dPrev[code]) * 0.45)));
+          const total = Math.round(m[code] * 0.25 + w[code] * 0.25 + d[code] * 0.25 + h4 * 0.25);
+          scores[code] = { m: m[code], w: w[code], d: d[code], h4, total };
         }
 
         statusBadge.textContent = "実データ取得済";
         statusBadge.className = "status-badge live";
         asOfText.textContent = `基準日: ${latestDate}`;
+        sourceNote.textContent = "* Frankfurter API（履歴取得）ベース。4H足は直近の日足変化の傾きから算出した参考値です。";
         renderAll();
-      } catch (err) {
-        clearTimeout(timer);
-        const msg = err.name === "AbortError"
-          ? "タイムアウト（10秒）しました。通信状況を確認してください。"
-          : `実データ取得エラー: ${err.message}`;
-        showError(`${msg}（API URL: ${url}）`);
+      } catch (frankfurterErr) {
+        try {
+          const alt = await fetchJsonWithTimeout(fallbackUrl);
+          if (!alt || alt.result !== "success" || !alt.rates) {
+            throw new Error(alt?.["error-type"] || "代替APIの応答形式が不正です。");
+          }
+          scores = buildScoresFromSnapshot(alt.rates);
+          const updateDate = (alt.time_last_update_utc || "").slice(0, 16) || "最新";
+          asOfText.textContent = `基準: ${updateDate}`;
+          sourceNote.textContent = "* open.er-api.com（最新レート切替）で表示中。履歴未取得のため月足・週足は0固定、日足・4H足はUSD基準の相対偏差です。";
+          showFallbackNotice(
+            `Frankfurter APIに失敗したため open.er-api.com へ切り替えました（元エラー: ${frankfurterErr.name === "AbortError" ? "タイムアウト" : frankfurterErr.message}）。`
+          );
+          renderAll();
+        } catch (altErr) {
+          const fMsg = frankfurterErr.name === "AbortError" ? "タイムアウト" : frankfurterErr.message;
+          const aMsg = altErr.name === "AbortError" ? "タイムアウト" : altErr.message;
+          showError(`両方のAPIで取得に失敗しました。Frankfurter: ${fMsg} / open.er-api.com: ${aMsg}`);
+        }
       } finally {
         scanBtn.disabled = false;
         scanBtn.textContent = "調査する（実データ取得）";
