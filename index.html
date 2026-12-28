@@ -218,6 +218,20 @@
           </div>
         </div>
 
+        <!-- XMTrading Server Time Offset -->
+        <div>
+          <label for="settingXmOffset" class="block text-xs font-semibold text-slate-300 mb-1.5">
+            XMTrading サーバー時間オフセット（4H足区切り）
+          </label>
+          <select id="settingXmOffset" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-500">
+            <option value="2">GMT+2（冬時間 / 標準時）</option>
+            <option value="3">GMT+3（夏時間 / DST）</option>
+          </select>
+          <p class="text-[11px] text-slate-400 mt-1.5 leading-relaxed">
+            1時間足（UTC）から XM サーバー時間の 00/04/08/12/16/20 時区切りで4H足を自動生成してダウ判定します。
+          </p>
+        </div>
+
         <!-- Quota Reset Info -->
         <div class="p-3 rounded-xl bg-slate-950/60 border border-slate-800/80 flex items-center justify-between text-xs">
           <span class="text-slate-400">本日のAPI消費カウンター (UTCリセット)</span>
@@ -285,6 +299,9 @@
             </span>
           </div>
           <canvas id="detailChartCanvas" class="w-full h-44 block rounded-lg"></canvas>
+          <p id="detailChartNote" class="mt-1.5 px-1 text-[10px] text-slate-500 leading-relaxed">
+            ※4H足はXMTradingの区切り（GMT+<span id="detailChartOffset">2</span>）に合わせるため1H足から集計しています。業者間の配信レート差により数pips程度の差異が生じる場合があります。
+          </p>
         </div>
 
         <!-- Swing History Lists -->
@@ -336,13 +353,15 @@
         API_KEY: 'fx_dow_api_key',
         DEMO_MODE: 'fx_dow_demo_mode',
         SWING_N: 'fx_dow_swing_n',
+        XM_OFFSET: 'fx_dow_xm_offset',
         ONLY_30M: 'fx_dow_only_30m',
         QUOTA: 'fx_dow_api_quota',
         CACHE: 'fx_dow_candle_cache'
       };
       const RATE_LIMIT_PER_MIN = 8;
       const DAILY_LIMIT = 800;
-      const OUTPUT_SIZE = 70; // Sufficient bars to find swing highs/lows reliably
+      const OUTPUT_SIZE_1H = 120;  // Used to resample into XM-aligned 4H candles
+      const OUTPUT_SIZE_30M = 80;
 
       // ============================================================
       // 2. App State
@@ -351,10 +370,11 @@
         apiKey: localStorage.getItem(STORAGE_KEYS.API_KEY) || '',
         demoMode: localStorage.getItem(STORAGE_KEYS.DEMO_MODE) !== 'false', // Default true until user adds key
         swingN: parseInt(localStorage.getItem(STORAGE_KEYS.SWING_N) || '4', 10),
+        xmOffset: parseInt(localStorage.getItem(STORAGE_KEYS.XM_OFFSET) || '2', 10), // Default GMT+2 (Winter/Standard)
         only30m: localStorage.getItem(STORAGE_KEYS.ONLY_30M) === 'true',
         filter: 'all', // 'all' | 'signal'
         isFetching: false,
-        dataCache: loadCache(), // { "USD/JPY": { h4: { candles, updatedAt }, m30: { candles, updatedAt } } }
+        dataCache: loadCache(), // { "USD/JPY": { h1: {...}, h4: {...}, m30: {...} } }
         analyses: {},           // Computed Dow analysis per pair
         detailPair: null,
         detailTf: '30m'
@@ -436,6 +456,74 @@
         const datePart = (parts[0] || '').slice(5).replace('-', '/');
         const timePart = (parts[1] || '').slice(0, 5);
         return timePart ? `${datePart} ${timePart}` : datePart;
+      }
+
+      function parseUtcTimestampMs(dtStr) {
+        if (!dtStr) return NaN;
+        const iso = dtStr.includes('T') ? dtStr : dtStr.replace(' ', 'T');
+        return Date.parse(iso.endsWith('Z') ? iso : `${iso}Z`);
+      }
+
+      function formatOffsetLabelFromMs(utcMs, offsetHours) {
+        if (!Number.isFinite(utcMs)) return '-';
+        const d = new Date(utcMs + offsetHours * 3600 * 1000);
+        const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+        const dd = String(d.getUTCDate()).padStart(2, '0');
+        const hh = String(d.getUTCHours()).padStart(2, '0');
+        const mi = String(d.getUTCMinutes()).padStart(2, '0');
+        return `${mm}/${dd} ${hh}:${mi}`;
+      }
+
+      function formatUtcStringFromMs(utcMs) {
+        const d = new Date(utcMs);
+        const yyyy = d.getUTCFullYear();
+        const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+        const dd = String(d.getUTCDate()).padStart(2, '0');
+        const hh = String(d.getUTCHours()).padStart(2, '0');
+        const mi = String(d.getUTCMinutes()).padStart(2, '0');
+        const ss = String(d.getUTCSeconds()).padStart(2, '0');
+        return `${yyyy}-${mm}-${dd} ${hh}:${mi}:${ss}`;
+      }
+
+      /**
+       * Resamples 1H UTC candles into 4H candles aligned to XMTrading server time
+       * (00:00, 04:00, 08:00, 12:00, 16:00, 20:00 GMT+2 / GMT+3).
+       */
+      function resampleH1ToXmH4(h1Candles, offsetHours = 2) {
+        if (!Array.isArray(h1Candles) || h1Candles.length === 0) return [];
+        const sorted = [...h1Candles].sort((a, b) => a.datetime.localeCompare(b.datetime));
+        const buckets = new Map();
+        const offsetMs = offsetHours * 3600 * 1000;
+        const fourHoursMs = 4 * 3600 * 1000;
+
+        for (const c of sorted) {
+          const utcMs = parseUtcTimestampMs(c.datetime);
+          if (!Number.isFinite(utcMs)) continue;
+          const xmMs = utcMs + offsetMs;
+          const bucketXmMs = Math.floor(xmMs / fourHoursMs) * fourHoursMs;
+          const bucketUtcMs = bucketXmMs - offsetMs;
+
+          if (!buckets.has(bucketXmMs)) {
+            buckets.set(bucketXmMs, {
+              datetime: formatUtcStringFromMs(bucketUtcMs),
+              open: c.open,
+              high: c.high,
+              low: c.low,
+              close: c.close,
+              xmLabel: formatOffsetLabelFromMs(bucketUtcMs, offsetHours),
+              jstLabel: formatOffsetLabelFromMs(bucketUtcMs, 9)
+            });
+          } else {
+            const b = buckets.get(bucketXmMs);
+            if (c.high > b.high) b.high = c.high;
+            if (c.low < b.low) b.low = c.low;
+            b.close = c.close;
+          }
+        }
+
+        return Array.from(buckets.entries())
+          .sort((a, b) => a[0] - b[0])
+          .map(([, candle]) => candle);
       }
 
       function sleep(ms) {
@@ -522,7 +610,10 @@
 
       function computePairAnalysis(pair) {
         const entry = state.dataCache[pair] || {};
-        const h4Candles = entry.h4?.candles || [];
+        // Prefer resampling from 1H cache so changing XM offset immediately updates 4H candles
+        const h4Candles = (entry.h1?.candles?.length)
+          ? resampleH1ToXmH4(entry.h1.candles, state.xmOffset)
+          : (entry.h4?.candles || []);
         const m30Candles = entry.m30?.candles || [];
 
         const h4 = analyzeDowTheory(h4Candles, state.swingN);
@@ -532,7 +623,7 @@
         if (h4.trend === 'UP' && m30.trend === 'UP') signal = 'BUY';
         else if (h4.trend === 'DOWN' && m30.trend === 'DOWN') signal = 'SELL';
 
-        const updatedAt = entry.m30?.updatedAt || entry.h4?.updatedAt || null;
+        const updatedAt = entry.m30?.updatedAt || entry.h1?.updatedAt || entry.h4?.updatedAt || null;
         state.analyses[pair] = { pair, h4, m30, signal, updatedAt };
       }
 
@@ -620,8 +711,9 @@
       // ============================================================
       // 6. Twelve Data API Fetching with Rate Limit Protection
       // ============================================================
-      async function fetchTwelveData(pair, interval) {
-        const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(pair)}&interval=${interval}&outputsize=${OUTPUT_SIZE}&apikey=${encodeURIComponent(state.apiKey)}`;
+      async function fetchTwelveData(pair, interval, outputSize) {
+        const size = outputSize || (interval === '1h' ? OUTPUT_SIZE_1H : OUTPUT_SIZE_30M);
+        const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(pair)}&interval=${interval}&outputsize=${size}&timezone=UTC&apikey=${encodeURIComponent(state.apiKey)}`;
         const res = await fetch(url);
         if (!res.ok) {
           throw new Error(`HTTPエラー (${res.status})`);
@@ -705,12 +797,12 @@
         state.isFetching = true;
         setRefreshingUI(true);
 
-        // Build task queue
+        // Build task queue (fetch 1h to resample into XM-aligned 4H candles)
         const tasks = [];
         PAIRS.forEach(pair => {
-          const hasH4Cache = !!(state.dataCache[pair]?.h4?.candles?.length);
-          if (!state.only30m || !hasH4Cache) {
-            tasks.push({ pair, interval: '4h', key: 'h4' });
+          const hasH1Cache = !!(state.dataCache[pair]?.h1?.candles?.length);
+          if (!state.only30m || !hasH1Cache) {
+            tasks.push({ pair, interval: '1h', key: 'h1' });
           }
           tasks.push({ pair, interval: '30min', key: 'm30' });
         });
@@ -728,15 +820,22 @@
               reqInMinute = 0;
             }
 
-            showBanner(`${task.pair} (${task.interval === '4h' ? '4H' : '30M'}) を取得中...`, 'info', `${completed + 1}/${tasks.length}`, true);
+            showBanner(`${task.pair} (${task.interval === '1h' ? '1H→4H集計用' : '30M'}) を取得中...`, 'info', `${completed + 1}/${tasks.length}`, true);
 
             try {
               const candles = await fetchTwelveData(task.pair, task.interval);
               if (!state.dataCache[task.pair]) state.dataCache[task.pair] = {};
+              const nowIso = new Date().toISOString();
               state.dataCache[task.pair][task.key] = {
                 candles,
-                updatedAt: new Date().toISOString()
+                updatedAt: nowIso
               };
+              if (task.key === 'h1') {
+                state.dataCache[task.pair].h4 = {
+                  candles: resampleH1ToXmH4(candles, state.xmOffset),
+                  updatedAt: nowIso
+                };
+              }
               computePairAnalysis(task.pair);
               saveCache();
               renderAll();
@@ -793,14 +892,19 @@
         setRefreshingUI(true);
 
         try {
-          const hasH4Cache = !!(state.dataCache[pair]?.h4?.candles?.length);
-          const fetchH4 = !state.only30m || !hasH4Cache;
+          const hasH1Cache = !!(state.dataCache[pair]?.h1?.candles?.length);
+          const fetchH1 = !state.only30m || !hasH1Cache;
 
-          if (fetchH4) {
-            showBanner(`${pair} (4H) を取得中...`, 'info', '', true);
-            const h4 = await fetchTwelveData(pair, '4h');
+          if (fetchH1) {
+            showBanner(`${pair} (1H→4H集計用) を取得中...`, 'info', '', true);
+            const h1 = await fetchTwelveData(pair, '1h');
             if (!state.dataCache[pair]) state.dataCache[pair] = {};
-            state.dataCache[pair].h4 = { candles: h4, updatedAt: new Date().toISOString() };
+            const nowIso = new Date().toISOString();
+            state.dataCache[pair].h1 = { candles: h1, updatedAt: nowIso };
+            state.dataCache[pair].h4 = {
+              candles: resampleH1ToXmH4(h1, state.xmOffset),
+              updatedAt: nowIso
+            };
           }
 
           showBanner(`${pair} (30M) を取得中...`, 'info', '', true);
@@ -1038,12 +1142,22 @@
         const tfData = state.detailTf === '30m' ? analysis.m30 : analysis.h4;
         document.getElementById('detailTfTrend').innerHTML = trendBadgeHtml(tfData.trend);
 
+        const offsetEl = document.getElementById('detailChartOffset');
+        if (offsetEl) offsetEl.textContent = String(state.xmOffset);
+
         const latestCandle = tfData.candles && tfData.candles.length
           ? tfData.candles[tfData.candles.length - 1]
           : null;
-        document.getElementById('detailLatestCandleAt').textContent = latestCandle
-          ? `最新足(${state.detailTf.toUpperCase()}): ${formatCandleLabel(latestCandle.datetime)}`
-          : `最新足(${state.detailTf.toUpperCase()}): データなし`;
+        if (latestCandle) {
+          const utcMs = parseUtcTimestampMs(latestCandle.datetime);
+          const jstStr = formatOffsetLabelFromMs(utcMs, 9);
+          const xmStr = formatOffsetLabelFromMs(utcMs, state.xmOffset);
+          document.getElementById('detailLatestCandleAt').textContent =
+            `最新足(${state.detailTf.toUpperCase()}): JST ${jstStr} / XM(GMT+${state.xmOffset}) ${xmStr}`;
+        } else {
+          document.getElementById('detailLatestCandleAt').textContent =
+            `最新足(${state.detailTf.toUpperCase()}): データなし`;
+        }
 
         // Swing Lists (Latest 4)
         const highDiffEl = document.getElementById('detailHighDiff');
@@ -1196,6 +1310,7 @@
         document.getElementById('settingApiKey').value = state.apiKey;
         document.getElementById('settingSwingN').value = state.swingN;
         document.getElementById('settingSwingNVal').textContent = `${state.swingN}本`;
+        document.getElementById('settingXmOffset').value = String(state.xmOffset);
         document.getElementById('settingsModal').classList.remove('hidden');
       }
 
@@ -1207,14 +1322,17 @@
         const nextDemo = document.getElementById('settingDemoMode').checked;
         const nextKey = document.getElementById('settingApiKey').value.trim();
         const nextN = parseInt(document.getElementById('settingSwingN').value, 10);
+        const nextXmOffset = parseInt(document.getElementById('settingXmOffset').value, 10) || 2;
 
         state.demoMode = nextDemo;
         state.apiKey = nextKey;
         state.swingN = nextN;
+        state.xmOffset = nextXmOffset;
 
         localStorage.setItem(STORAGE_KEYS.DEMO_MODE, String(nextDemo));
         localStorage.setItem(STORAGE_KEYS.API_KEY, nextKey);
         localStorage.setItem(STORAGE_KEYS.SWING_N, String(nextN));
+        localStorage.setItem(STORAGE_KEYS.XM_OFFSET, String(nextXmOffset));
 
         closeSettings();
 
@@ -1224,7 +1342,7 @@
           recomputeAllAnalyses();
           renderAll();
         }
-        showBanner('設定を保存しました', 'success');
+        showBanner(`設定を保存しました (XM GMT+${state.xmOffset})`, 'success');
         setTimeout(hideBanner, 2000);
       }
 
