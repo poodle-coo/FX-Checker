@@ -1,1198 +1,2102 @@
 <!DOCTYPE html>
-<html lang="ja" class="dark">
+<html lang="ja">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>FX ダウ理論 MTF分析 | DowTheory Pro</title>
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Inter & Noto Sans JP Fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'Noto Sans JP', 'sans-serif'],
-            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
-          }
-        }
-      }
-    };
-  </script>
   <style>
-    /* カスタムスクロールバーとタッチ操作最適化 */
+    /* 基本リセット・変数 */
+    :root {
+      --bg-main: #0b0e14;
+      --bg-card: #131823;
+      --bg-card-hover: #1a2130;
+      --bg-input: #0d111a;
+      --border: #232c3d;
+      --text-main: #e2e8f0;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --accent: #3b82f6;
+      --accent-soft: rgba(59, 130, 246, 0.16);
+      --bull: #10b981;
+      --bull-soft: rgba(16, 185, 129, 0.16);
+      --bear: #f43f5e;
+      --bear-soft: rgba(244, 63, 94, 0.16);
+      --warn: #f59e0b;
+      --warn-soft: rgba(245, 158, 11, 0.16);
+      --cyan: #22d3ee;
+    }
+
     * {
-      -webkit-tap-highlight-color: transparent;
       box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      margin: 0;
+      padding: 0;
     }
+
     body {
-      background-color: #0b0e14;
-      color: #e2e8f0;
-      overscroll-behavior-y: none;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      min-height: 100vh;
+      padding-bottom: 76px;
+      line-height: 1.45;
+      overflow-x: hidden;
     }
-    .no-scrollbar::-webkit-scrollbar {
+
+    button, input, select {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ヘッダー */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(11, 14, 20, 0.92);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+    }
+
+    .header-inner {
+      max-width: 768px;
+      margin: 0 auto;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #10b981, #0891b2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);
+    }
+
+    .brand-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #fff;
+      line-height: 1.2;
+    }
+
+    .brand-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 2px;
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 700;
+      border: 1px solid transparent;
+    }
+
+    .badge-demo {
+      background: var(--warn-soft);
+      color: #fcd34d;
+      border-color: rgba(245, 158, 11, 0.35);
+    }
+
+    .badge-live {
+      background: var(--bull-soft);
+      color: #6ee7b7;
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .quota-desktop {
       display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 10px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--text-muted);
     }
-    .no-scrollbar {
-      -ms-overflow-style: none;
+
+    .quota-mobile {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 8px;
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    @media (min-width: 600px) {
+      .quota-desktop { display: flex; }
+      .quota-mobile { display: none; }
+    }
+
+    .btn-refresh {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 7px 11px;
+      border-radius: 10px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #f1f5f9;
+      font-size: 12px;
+      font-weight: 600;
+      transition: transform 0.1s, background 0.2s;
+    }
+
+    .btn-refresh:active {
+      transform: scale(0.96);
+    }
+
+    /* プログレスバー & ウェイトカウントダウン */
+    .progress-wrap {
+      margin-top: 8px;
+    }
+
+    .progress-info {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--cyan);
+      margin-bottom: 4px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      background: #1e293b;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #06b6d4, #10b981);
+      transition: width 0.25s ease;
+    }
+
+    .wait-banner {
+      margin-top: 6px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: rgba(120, 53, 15, 0.45);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #fde68a;
+    }
+
+    .wait-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #fbbf24;
+      margin-right: 6px;
+      animation: pulse 1s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+
+    /* トースト通知 */
+    #toast {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 60;
+      max-width: 92vw;
+      padding: 9px 14px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 600;
+      text-align: center;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #334155;
+    }
+
+    #toast.success {
+      background: #064e3b;
+      color: #a7f3d0;
+      border-color: #10b981;
+    }
+
+    #toast.error {
+      background: #881337;
+      color: #fecdd3;
+      border-color: #f43f5e;
+    }
+
+    /* メインコンテナ */
+    main {
+      max-width: 768px;
+      margin: 0 auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+    }
+
+    /* ダッシュボード サマリー */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .summary-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 6px;
+      text-align: center;
+    }
+
+    .summary-label {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .summary-val {
+      font-size: 22px;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .text-bull { color: #34d399; }
+    .text-bear { color: #fb7185; }
+    .text-cyan { color: #67e8f9; }
+    .text-warn { color: #fcd34d; }
+    .text-muted { color: var(--text-muted); }
+
+    /* スライダー */
+    .slider-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .n-pill {
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--accent-soft);
+      color: #93c5fd;
+      border: 1px solid rgba(59, 130, 246, 0.35);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 6px;
+      accent-color: #3b82f6;
+      cursor: pointer;
+    }
+
+    .slider-scale {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: var(--text-dim);
+      margin-top: 4px;
+    }
+
+    .section-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 2px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    /* 通貨ペア一覧カード */
+    .pair-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .pair-card {
+      width: 100%;
+      text-align: left;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 13px;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    .pair-card:hover {
+      background: var(--bg-card-hover);
+    }
+
+    .pair-card:active {
+      transform: scale(0.99);
+    }
+
+    .pair-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .pair-name-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pair-symbol {
+      font-size: 15px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .signal-pill {
+      padding: 2px 8px;
+      border-radius: 99px;
+      font-size: 10px;
+      font-weight: 700;
+      border: 1px solid transparent;
+    }
+
+    .sig-buy {
+      background: var(--bull-soft);
+      color: #6ee7b7;
+      border-color: rgba(16, 185, 129, 0.4);
+    }
+
+    .sig-sell {
+      background: var(--bear-soft);
+      color: #fda4af;
+      border-color: rgba(244, 63, 94, 0.4);
+    }
+
+    .sig-wait {
+      background: rgba(100, 116, 139, 0.25);
+      color: #cbd5e1;
+      border-color: rgba(148, 163, 184, 0.35);
+    }
+
+    .pair-price {
+      font-size: 14px;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .pair-chg {
+      font-size: 11px;
+      margin-left: 6px;
+    }
+
+    .pair-mid {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 10px;
+      gap: 8px;
+    }
+
+    .tf-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .tf-badge {
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 700;
+      border: 1px solid transparent;
+    }
+
+    .tf-up {
+      background: var(--bull-soft);
+      color: #6ee7b7;
+      border-color: rgba(16, 185, 129, 0.3);
+    }
+
+    .tf-down {
+      background: var(--bear-soft);
+      color: #fda4af;
+      border-color: rgba(244, 63, 94, 0.3);
+    }
+
+    .tf-range {
+      background: rgba(71, 85, 105, 0.45);
+      color: #cbd5e1;
+      border-color: rgba(100, 116, 139, 0.4);
+    }
+
+    .score-box {
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .score-label {
+      font-size: 9px;
+      color: var(--text-dim);
+      letter-spacing: 0.04em;
+    }
+
+    .score-val {
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .pair-comment {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(35, 44, 61, 0.8);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* チャートタブ */
+    .pair-selector-scroll {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 4px;
       scrollbar-width: none;
     }
-    /* チャートキャンバスのタッチアクション制御 */
+
+    .pair-selector-scroll::-webkit-scrollbar {
+      display: none;
+    }
+
+    .sel-pill {
+      flex-shrink: 0;
+      padding: 7px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .sel-pill.active {
+      background: #2563eb;
+      border-color: #3b82f6;
+      color: #fff;
+    }
+
+    .tf-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .tf-btn {
+      padding: 7px 4px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    .tf-btn span {
+      display: block;
+      font-size: 9px;
+      font-weight: 400;
+      opacity: 0.85;
+    }
+
+    .tf-btn.active {
+      background: #2563eb;
+      border-color: #60a5fa;
+      color: #fff;
+    }
+
+    .chart-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .chart-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: #0d111a;
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+    }
+
+    .chart-btns {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .chart-ctrl-btn {
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #e2e8f0;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      height: 310px;
+    }
+
+    @media (min-width: 600px) {
+      .canvas-wrap { height: 370px; }
+    }
+
     #chartCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
       touch-action: none;
-      user-select: none;
-      -webkit-user-select: none;
     }
-    /* スライダーのカスタマイズ */
-    input[type="range"] {
-      accent-color: #3b82f6;
+
+    .chart-legend {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      pointer-events: none;
+      font-size: 10px;
     }
-    /* ガラス風ボトムナビ */
+
+    .legend-tag {
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(0, 0, 0, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    .chart-footer-slider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      background: #0d111a;
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+    }
+
+    .rr-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .rr-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 9px;
+      border-radius: 10px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      margin-top: 6px;
+    }
+
+    .check-icon {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    /* 設定画面 */
+    .form-group {
+      margin-top: 10px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: #cbd5e1;
+      margin-bottom: 5px;
+    }
+
+    .form-input, .form-select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--bg-input);
+      border: 1px solid #334155;
+      color: #fff;
+      font-size: 13px;
+      outline: none;
+    }
+
+    .form-input:focus, .form-select:focus {
+      border-color: #3b82f6;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .btn-primary {
+      flex: 1;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #2563eb;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .btn-secondary {
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #cbd5e1;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .theme-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .theme-btn {
+      padding: 10px;
+      border-radius: 10px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .theme-btn.active {
+      background: var(--accent-soft);
+      border-color: #3b82f6;
+      color: #fff;
+    }
+
+    .guide-item {
+      padding: 10px;
+      border-radius: 10px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: #cbd5e1;
+      margin-top: 8px;
+    }
+
+    /* ボトムナビ */
     .bottom-nav {
-      background: rgba(15, 23, 42, 0.92);
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 40;
+      background: rgba(15, 23, 42, 0.94);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      padding-bottom: env(safe-area-inset-bottom);
     }
-    /* バッジアニメーション */
-    @keyframes pulse-soft {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.7; }
+
+    .bottom-nav-inner {
+      max-width: 768px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
     }
-    .animate-pulse-soft {
-      animation: pulse-soft 2.2s infinite;
+
+    .nav-btn {
+      padding: 9px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      color: var(--text-muted);
+      font-size: 10px;
+      font-weight: 600;
+    }
+
+    .nav-btn.active {
+      color: #60a5fa;
     }
   </style>
 </head>
-<body class="font-sans antialiased min-h-screen pb-20">
+<body>
 
   <!-- ヘッダー -->
-  <header class="sticky top-0 z-30 bg-slate-950/90 backdrop-blur border-b border-slate-800/80 px-4 py-3">
-    <div class="max-w-3xl mx-auto flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2.5">
-        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500 to-cyan-600 flex items-center justify-center shadow-lg shadow-emerald-950/50">
-          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8m0 0h-5m5 0v5" />
-          </svg>
-        </div>
-        <div>
-          <h1 class="text-sm font-bold tracking-tight text-white leading-tight">DowTheory MTF</h1>
-          <div class="flex items-center gap-1.5 mt-0.5">
-            <span id="modeBadge" class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-              DEMO
-            </span>
-            <span id="tzBadge" class="text-[10px] text-slate-400">XM基準 (GMT+2/+3)</span>
+  <header>
+    <div class="header-inner">
+      <div class="header-top">
+        <div class="brand">
+          <div class="brand-icon">
+            <svg width="20" height="20" fill="none" stroke="#fff" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8m0 0h-5m5 0v5" />
+            </svg>
+          </div>
+          <div>
+            <div class="brand-title">DowTheory MTF</div>
+            <div class="brand-meta">
+              <span id="modeBadge" class="badge badge-demo">DEMO</span>
+              <span id="tzBadge">XM基準 (GMT+2)</span>
+            </div>
           </div>
         </div>
+
+        <div class="header-actions">
+          <!-- PC/タブレット用 API残り表示 -->
+          <div class="quota-desktop mono">
+            <span>API残:</span>
+            <strong id="quotaMinText" class="text-cyan">8/8</strong>
+            <span>/分</span>
+            <span>|</span>
+            <strong id="quotaDayText" class="text-bull">800/800</strong>
+            <span>/日</span>
+          </div>
+          <button id="refreshBtn" class="btn-refresh">
+            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span>更新</span>
+          </button>
+        </div>
       </div>
 
-      <div class="flex items-center gap-2">
-        <button id="refreshBtn" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-xs font-medium text-slate-200 border border-slate-700 flex items-center gap-1.5 transition">
-          <svg id="refreshIcon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-          </svg>
-          <span class="hidden sm:inline">更新</span>
-        </button>
+      <!-- スマホ用 API残り状況コンパクトバー -->
+      <div class="quota-mobile mono">
+        <span>API残り枠 (無料プラン)</span>
+        <span>分: <strong id="quotaMinMobile" class="text-cyan">8/8</strong> &nbsp;|&nbsp; 日: <strong id="quotaDayMobile" class="text-bull">800/800</strong></span>
       </div>
-    </div>
 
-    <!-- API順次取得プログレスバー（非表示デフォルト） -->
-    <div id="apiProgressContainer" class="hidden max-w-3xl mx-auto mt-2">
-      <div class="flex justify-between text-[11px] text-cyan-300 mb-1">
-        <span id="apiProgressText">Twelve Data API 取得中...</span>
-        <span id="apiProgressCount">0/5</span>
-      </div>
-      <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
-        <div id="apiProgressBar" class="h-full bg-gradient-to-r from-cyan-500 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
+      <!-- API順次取得プログレスバー & レート制限ウェイト表示 -->
+      <div id="apiProgressContainer" class="progress-wrap hidden">
+        <div class="progress-info">
+          <span id="apiProgressText">Twelve Data API 取得中...</span>
+          <span id="apiProgressCount" class="mono">0/5</span>
+        </div>
+        <div class="progress-track">
+          <div id="apiProgressBar" class="progress-fill"></div>
+        </div>
+        <div id="apiWaitContainer" class="wait-banner hidden">
+          <span><span class="wait-dot"></span><span id="apiWaitLabel">APIウェイト中...</span></span>
+          <strong id="apiWaitCountdown" class="mono">残り -- 秒</strong>
+        </div>
       </div>
     </div>
   </header>
 
-  <!-- トースト通知 / メッセージボックス (alert代替) -->
-  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl shadow-2xl text-xs font-medium border transition-all duration-200 max-w-[90vw] text-center"></div>
+  <!-- トースト通知 -->
+  <div id="toast" class="hidden"></div>
 
-  <!-- メインコンテンツ -->
-  <main class="max-w-3xl mx-auto px-3 py-3 space-y-3">
-
-    <!-- ==================== TAB 1: 分析ダッシュボード ==================== -->
-    <section id="view-dashboard" class="space-y-3">
-      <!-- サマリーカード -->
-      <div class="grid grid-cols-3 gap-2">
-        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3 text-center">
-          <div class="text-[11px] text-slate-400">買い優勢</div>
-          <div id="statBuyCount" class="text-xl font-bold text-emerald-400 mt-0.5">0</div>
+  <main>
+    <!-- ==================== TAB 1: ①分析ダッシュボード ==================== -->
+    <section id="view-dashboard">
+      <div class="summary-grid" style="margin-bottom:12px;">
+        <div class="summary-box">
+          <div class="summary-label">買い優勢</div>
+          <div id="statBuyCount" class="summary-val text-bull">0</div>
         </div>
-        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3 text-center">
-          <div class="text-[11px] text-slate-400">売り優勢</div>
-          <div id="statSellCount" class="text-xl font-bold text-rose-400 mt-0.5">0</div>
+        <div class="summary-box">
+          <div class="summary-label">売り優勢</div>
+          <div id="statSellCount" class="summary-val text-bear">0</div>
         </div>
-        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3 text-center">
-          <div class="text-[11px] text-slate-400">様子見 / レンジ</div>
-          <div id="statWaitCount" class="text-xl font-bold text-slate-300 mt-0.5">0</div>
+        <div class="summary-box">
+          <div class="summary-label">様子見</div>
+          <div id="statWaitCount" class="summary-val text-muted">0</div>
         </div>
       </div>
 
-      <!-- ダウ判定本数クイック調整バー -->
-      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3">
-        <div class="flex items-center justify-between mb-1.5">
-          <span class="text-xs font-semibold text-slate-200">ダウ山谷判定（片側 N 本）</span>
-          <span id="dashNValue" class="text-xs font-bold font-mono px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30">N = 4本</span>
+      <div class="card" style="margin-bottom:12px;">
+        <div class="slider-header">
+          <span>ダウ山谷判定（前後 N 本）</span>
+          <span id="dashNValue" class="n-pill mono">N = 4本</span>
         </div>
-        <input id="dashNSlider" type="range" min="2" max="10" step="1" value="4" class="w-full h-2 bg-slate-800 rounded-lg cursor-pointer" />
-        <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+        <input id="dashNSlider" type="range" min="2" max="10" step="1" value="4" />
+        <div class="slider-scale">
           <span>2本 (敏感)</span>
           <span>4本 (標準)</span>
           <span>10本 (大局)</span>
         </div>
       </div>
 
-      <!-- 通貨ペア一覧タイトル -->
-      <div class="flex items-center justify-between px-1">
-        <h2 class="text-xs font-semibold text-slate-400 uppercase tracking-wider">主要8通貨ペア MTFスキャン</h2>
-        <span class="text-[10px] text-slate-500">タップで詳細チャート</span>
+      <div class="section-title-row" style="margin-bottom:8px;">
+        <span>主要8通貨ペア MTFスキャン</span>
+        <span style="font-weight:400;">タップで詳細チャート</span>
       </div>
 
-      <!-- 8通貨ペアカードリスト -->
-      <div id="pairList" class="space-y-2.5">
-        <!-- JSで動的生成 -->
-      </div>
+      <div id="pairList" class="pair-list"></div>
     </section>
 
-    <!-- ==================== TAB 2: 詳細チャート ==================== -->
-    <section id="view-chart" class="hidden space-y-3">
-      <!-- 通貨ペアセレクター (横スクロール) -->
-      <div id="chartPairSelector" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1">
-        <!-- JSで生成 -->
-      </div>
+    <!-- ==================== TAB 2: ②詳細チャート ==================== -->
+    <section id="view-chart" class="hidden">
+      <div id="chartPairSelector" class="pair-selector-scroll" style="margin-bottom:10px;"></div>
 
-      <!-- 選択中ペアのステータスヘッダー -->
-      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3">
-        <div class="flex items-center justify-between">
+      <div class="card" style="margin-bottom:10px;">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
           <div>
-            <div class="flex items-center gap-2">
-              <h2 id="detailPairName" class="text-lg font-bold text-white tracking-tight">USD/JPY</h2>
-              <span id="detailSignalBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold">買い優勢</span>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <h2 id="detailPairName" style="font-size:18px; font-weight:700; color:#fff;">EUR/USD</h2>
+              <span id="detailSignalBadge" class="signal-pill sig-wait">様子見</span>
             </div>
-            <div class="flex items-center gap-2 mt-0.5 text-xs text-slate-400 font-mono">
-              <span id="detailPrice">154.250</span>
-              <span id="detailChange" class="text-emerald-400">+0.32%</span>
+            <div class="mono" style="font-size:12px; color:var(--text-muted); margin-top:2px;">
+              <span id="detailPrice">-</span>
+              <span id="detailChange" style="margin-left:6px;">-</span>
             </div>
           </div>
-          <div class="text-right">
-            <div class="text-[10px] text-slate-400">総合スコア</div>
-            <div id="detailScore" class="text-xl font-bold font-mono text-emerald-400">+85</div>
+          <div style="text-align:right;">
+            <div style="font-size:10px; color:var(--text-muted);">総合スコア</div>
+            <div id="detailScore" class="mono" style="font-size:20px; font-weight:700;">0</div>
           </div>
         </div>
 
-        <!-- 時間足タブ (月・週・日・4H・30M) -->
-        <div class="grid grid-cols-5 gap-1.5 mt-3">
-          <button data-tf="MN1" class="tf-btn py-2 rounded-xl text-xs font-bold border transition">MN1<span class="block text-[9px] font-normal opacity-80">月足</span></button>
-          <button data-tf="W1" class="tf-btn py-2 rounded-xl text-xs font-bold border transition">W1<span class="block text-[9px] font-normal opacity-80">週足</span></button>
-          <button data-tf="D1" class="tf-btn py-2 rounded-xl text-xs font-bold border transition">D1<span class="block text-[9px] font-normal opacity-80">日足</span></button>
-          <button data-tf="H4" class="tf-btn py-2 rounded-xl text-xs font-bold border transition">H4<span class="block text-[9px] font-normal opacity-80">4時間</span></button>
-          <button data-tf="M30" class="tf-btn py-2 rounded-xl text-xs font-bold border transition">M30<span class="block text-[9px] font-normal opacity-80">30分</span></button>
-        </div>
-      </div>
-
-      <!-- チャートカード -->
-      <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
-        <!-- チャート上ツールバー -->
-        <div class="flex items-center justify-between px-3 py-2 bg-slate-950/70 border-b border-slate-800/80 text-[11px]">
-          <div class="flex items-center gap-2">
-            <span id="chartTfTrend" class="font-bold text-emerald-400">上昇トレンド</span>
-            <span class="text-slate-500">|</span>
-            <span class="text-slate-300">N=<span id="chartNLabel" class="font-mono font-bold text-blue-300">4</span></span>
-          </div>
-          <div class="flex items-center gap-1">
-            <button id="zoomOutBtn" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold flex items-center justify-center">−</button>
-            <button id="zoomInBtn" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold flex items-center justify-center">＋</button>
-            <button id="resetChartBtn" class="px-2 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px]">最新</button>
-          </div>
-        </div>
-
-        <!-- HTML5 Canvas -->
-        <div id="canvasContainer" class="relative w-full h-[300px] sm:h-[360px]">
-          <canvas id="chartCanvas" class="block w-full h-full"></canvas>
-          <!-- 凡例オーバーレイ -->
-          <div class="pointer-events-none absolute top-2 left-2 flex flex-wrap gap-1.5 text-[10px]">
-            <span class="px-1.5 py-0.5 rounded bg-black/60 text-cyan-300 border border-cyan-500/30">━ ジグザグ波動</span>
-            <span class="px-1.5 py-0.5 rounded bg-black/60 text-amber-300 border border-amber-500/30">┄ 転換ライン(押安/戻高)</span>
-          </div>
-        </div>
-
-        <!-- チャート下 スライダー -->
-        <div class="px-3 py-2.5 bg-slate-950/70 border-t border-slate-800/80 flex items-center gap-3">
-          <span class="text-[11px] text-slate-400 whitespace-nowrap">山谷判定</span>
-          <input id="chartNSlider" type="range" min="2" max="10" step="1" value="4" class="flex-1 h-2 bg-slate-800 rounded-lg cursor-pointer" />
-          <span id="chartNValue" class="text-xs font-mono font-bold text-blue-300 w-9 text-right">4本</span>
+        <div class="tf-grid">
+          <button data-tf="MN1" class="tf-btn">1M<span>月足</span></button>
+          <button data-tf="W1" class="tf-btn">1W<span>週足</span></button>
+          <button data-tf="D1" class="tf-btn">1D<span>日足</span></button>
+          <button data-tf="H4" class="tf-btn">4H<span>4時間</span></button>
+          <button data-tf="M30" class="tf-btn">30m<span>30分</span></button>
         </div>
       </div>
 
-      <!-- MTF戦略コメント & エントリー候補チェックリスト -->
-      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 space-y-3">
-        <div class="flex items-start gap-2.5">
-          <div class="w-7 h-7 rounded-lg bg-blue-500/20 text-blue-300 flex items-center justify-center shrink-0 mt-0.5">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-          </div>
+      <div class="chart-card" style="margin-bottom:10px;">
+        <div class="chart-toolbar">
           <div>
-            <h3 class="text-xs font-bold text-slate-200">自動戦略コメント（上位足 → 4H → 30M）</h3>
-            <p id="strategyComment" class="text-xs text-slate-300 leading-relaxed mt-1">
-              分析中...
-            </p>
+            <strong id="chartTfTrend" class="text-bull">上昇トレンド</strong>
+            <span style="color:var(--text-dim); margin:0 5px;">|</span>
+            <span>N=<strong id="chartNLabel" class="mono" style="color:#93c5fd;">4</strong></span>
+          </div>
+          <div class="chart-btns">
+            <button id="zoomOutBtn" class="chart-ctrl-btn">−</button>
+            <button id="zoomInBtn" class="chart-ctrl-btn">＋</button>
+            <button id="resetChartBtn" class="chart-ctrl-btn">最新</button>
           </div>
         </div>
 
-        <!-- 損切り・利確目安 -->
-        <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-800/80">
-          <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-2.5">
-            <div class="text-[10px] text-slate-400">損切り目安 (直近の谷/山)</div>
-            <div id="slEstimate" class="text-sm font-mono font-bold text-rose-400 mt-0.5">-</div>
-          </div>
-          <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-2.5">
-            <div class="text-[10px] text-slate-400">利確目安 (RR 1:2基準)</div>
-            <div id="tpEstimate" class="text-sm font-mono font-bold text-emerald-400 mt-0.5">-</div>
+        <div id="canvasContainer" class="canvas-wrap">
+          <canvas id="chartCanvas"></canvas>
+          <div class="chart-legend">
+            <span class="legend-tag" style="color:#67e8f9;">━ ジグザグ波動</span>
+            <span class="legend-tag" style="color:#fcd34d;">┄ 直近高安値ライン</span>
           </div>
         </div>
 
-        <!-- チェックリスト (PC発注前確認) -->
-        <div class="pt-2 border-t border-slate-800/80">
-          <h3 class="text-xs font-bold text-slate-200 mb-2">PC発注前チェックリスト</h3>
-          <div id="checklistItems" class="space-y-1.5 text-xs">
-            <!-- JS生成 -->
+        <div class="chart-footer-slider">
+          <span style="color:var(--text-muted); white-space:nowrap;">山谷判定</span>
+          <input id="chartNSlider" type="range" min="2" max="10" step="1" value="4" />
+          <strong id="chartNValue" class="mono" style="color:#93c5fd; width:34px; text-align:right;">4本</strong>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="font-size:12px; font-weight:700; color:#e2e8f0; margin-bottom:4px;">自動戦略コメント（上位足 → 4H → 30m）</div>
+        <p id="strategyComment" style="font-size:12px; color:#cbd5e1; line-height:1.55;">分析中...</p>
+
+        <div class="rr-grid">
+          <div class="rr-box">
+            <div style="font-size:10px; color:var(--text-muted);">損切り目安 (直近の谷/山)</div>
+            <div id="slEstimate" class="mono text-bear" style="font-size:14px; font-weight:700; margin-top:2px;">-</div>
           </div>
+          <div class="rr-box">
+            <div style="font-size:10px; color:var(--text-muted);">利確目安 (RR 1:2基準)</div>
+            <div id="tpEstimate" class="mono text-bull" style="font-size:14px; font-weight:700; margin-top:2px;">-</div>
+          </div>
+        </div>
+
+        <div style="margin-top:12px;">
+          <div style="font-size:12px; font-weight:700; color:#e2e8f0;">PC発注前チェックリスト</div>
+          <div id="checklistItems"></div>
         </div>
       </div>
     </section>
 
-    <!-- ==================== TAB 3: ダウ理論解説 / 設定 ==================== -->
-    <section id="view-settings" class="hidden space-y-3">
-      <!-- Twelve Data API設定 -->
-      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-3">
-        <div class="flex items-center justify-between">
-          <h2 class="text-sm font-bold text-white">Twelve Data API 設定</h2>
-          <span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">無料プラン対応</span>
+    <!-- ==================== TAB 3: ③設定・解説 ==================== -->
+    <section id="view-settings" class="hidden">
+      <div class="card" style="margin-bottom:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h2 style="font-size:14px; font-weight:700; color:#fff;">Twelve Data API 設定</h2>
+          <span class="badge" style="background:#1e293b; color:#cbd5e1; border-color:#334155;">無料プラン対応</span>
         </div>
-        <p class="text-xs text-slate-400 leading-relaxed">
-          APIキーを設定すると実データを取得します（8req/分制限のため、選択中ペアの5時間足を順次取得＆キャッシュ保存します）。未設定時は高機能デモデータで動作します。
+        <p style="font-size:12px; color:var(--text-muted); margin-top:6px;">
+          APIキーを設定すると実データを取得します（分8回・日800回の制限対策として順次取得＆自動ウェイト待機を搭載）。未入力時はデモデータモードで即座に全機能を使えます。
         </p>
 
-        <div class="space-y-2">
-          <label class="block text-xs font-medium text-slate-300">APIキー</label>
-          <input id="apiKeyInput" type="password" placeholder="例: 1a2b3c4d5e6f..." class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-blue-500" />
+        <div class="form-group">
+          <label class="form-label" for="apiKeyInput">APIキー</label>
+          <input id="apiKeyInput" type="password" class="form-input" placeholder="例: 1a2b3c4d5e6f..." />
         </div>
 
-        <div class="flex gap-2">
-          <button id="saveApiBtn" class="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white transition">保存して実データモードへ</button>
-          <button id="clearApiBtn" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 transition">デモに戻す</button>
+        <div class="btn-row">
+          <button id="saveApiBtn" class="btn-primary">保存して実データモードへ</button>
+          <button id="clearApiBtn" class="btn-secondary">デモに戻す</button>
         </div>
 
-        <div class="flex items-center justify-between pt-2 border-t border-slate-800/80">
-          <span class="text-xs text-slate-300">現在のモード</span>
-          <span id="settingsModeText" class="text-xs font-bold text-amber-300">デモデータモード</span>
+        <div class="btn-row" style="margin-top:8px;">
+          <button id="fetchSelectedBtn" class="btn-secondary" style="flex:1;">選択中ペアのAPIデータを今すぐ取得</button>
+        </div>
+
+        <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border); font-size:12px; display:flex; justify-content:space-between;">
+          <span style="color:var(--text-muted);">現在のモード</span>
+          <strong id="settingsModeText" class="text-warn">デモデータモード</strong>
+        </div>
+        <div style="margin-top:6px; font-size:11px; color:var(--text-muted); display:flex; justify-content:space-between;" class="mono">
+          <span>API残り状況</span>
+          <span>分: <strong id="quotaMinSettings" class="text-cyan">8/8</strong> / 日: <strong id="quotaDaySettings" class="text-bull">800/800</strong></span>
         </div>
       </div>
 
-      <!-- XMTrading チャート再現設定 -->
-      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-3">
-        <h2 class="text-sm font-bold text-white">XMTrading チャート基準設定</h2>
-
-        <div class="space-y-2">
-          <label class="block text-xs font-medium text-slate-300">チャート配色テーマ</label>
-          <div class="grid grid-cols-2 gap-2">
-            <button data-theme="modern" class="theme-btn py-2.5 px-3 rounded-xl border text-xs font-semibold transition">
-              モダンダーク
-              <span class="block text-[10px] font-normal text-slate-400 mt-0.5">緑(陽) / 赤(陰)</span>
-            </button>
-            <button data-theme="xm" class="theme-btn py-2.5 px-3 rounded-xl border text-xs font-semibold transition">
-              XMTrading風 (MT4/5)
-              <span class="block text-[10px] font-normal text-slate-400 mt-0.5">黒背景 × 緑/白</span>
-            </button>
-          </div>
+      <div class="card" style="margin-bottom:12px;">
+        <h2 style="font-size:14px; font-weight:700; color:#fff; margin-bottom:8px;">チャート表示設定</h2>
+        <div class="form-label">テーマ配色</div>
+        <div class="theme-grid">
+          <button data-theme="xm" class="theme-btn">XMTrading風 (黒×緑/白)</button>
+          <button data-theme="std" class="theme-btn">標準 (濃紺×緑/赤)</button>
         </div>
 
-        <div class="space-y-2 pt-2 border-t border-slate-800/80">
-          <label class="block text-xs font-medium text-slate-300">タイムゾーン基準（日足/4H区切り）</label>
-          <select id="tzSelect" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-blue-500">
-            <option value="2">XM標準 冬時間 (GMT+2 / 日本時間 7:00切替)</option>
-            <option value="3">XM標準 夏時間 (GMT+3 / 日本時間 6:00切替)</option>
-            <option value="9">日本標準時 (JST / GMT+9)</option>
+        <div class="form-group">
+          <label class="form-label" for="tzSelect">タイムゾーン基準</label>
+          <select id="tzSelect" class="form-select">
+            <option value="2">XM冬時間基準 (GMT+2)</option>
+            <option value="3">XM夏時間基準 (GMT+3)</option>
+            <option value="9">日本時間 (JST / GMT+9)</option>
           </select>
         </div>
       </div>
 
-      <!-- ダウ理論 解説 -->
-      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-3">
-        <h2 class="text-sm font-bold text-white">ダウ理論 MTF戦略ガイド</h2>
-        <div class="space-y-2.5 text-xs text-slate-300 leading-relaxed">
-          <div class="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800">
-            <div class="font-bold text-emerald-400 mb-1">1. 山谷（スイング）の定義</div>
-            前後 <strong>N本（デフォルト4本）</strong> のローソク足と比較し、最も高い高値を「山（H）」、最も安い安値を「谷（L）」として自動検出します。
-          </div>
-          <div class="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800">
-            <div class="font-bold text-cyan-400 mb-1">2. トレンド判定（HH/HL/LH/LL）</div>
-            ・<strong>上昇トレンド：</strong>高値切り上げ(HH)＋安値切り上げ(HL)<br/>
-            ・<strong>下降トレンド：</strong>高値切り下げ(LH)＋安値切り下げ(LL)<br/>
-            ・<strong>レンジ：</strong>上記以外の方向感のない状態
-          </div>
-          <div class="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800">
-            <div class="font-bold text-amber-400 mb-1">3. マルチタイムフレームの役割</div>
-            ・<strong>月足・週足・日足：</strong>大局のトレンド方向を確認<br/>
-            ・<strong>4時間足 (H4)：</strong>押し目買い・戻り売りエリアを待機<br/>
-            ・<strong>30分足 (M30)：</strong>直近の戻り高値/押し安値ブレイクでタイミングを検知
-          </div>
+      <div class="card">
+        <h2 style="font-size:14px; font-weight:700; color:#fff;">ダウ理論 MTF戦略ガイド</h2>
+        <div class="guide-item">
+          <strong class="text-bull">1. 山谷（スイング）判定</strong><br />
+          前後 <strong>N本（標準4本）</strong> のローソク足と比較し、最も高い高値を「山」、最も安い安値を「谷」として自動検出します。
+        </div>
+        <div class="guide-item">
+          <strong class="text-cyan">2. トレンド判定（HH / HL / LH / LL）</strong><br />
+          ・<strong>上昇トレンド：</strong>高値切り上げ(HH)＋安値切り上げ(HL)<br />
+          ・<strong>下降トレンド：</strong>高値切り下げ(LH)＋安値切り下げ(LL)<br />
+          ・<strong>レンジ：</strong>上記以外の方向感のない状態
+        </div>
+        <div class="guide-item">
+          <strong class="text-warn">3. マルチタイムフレームの役割</strong><br />
+          ・<strong>月足・週足・日足：</strong>大局のトレンド方向を判断<br />
+          ・<strong>4時間足 (4H)：</strong>押し目買い・戻り売り方向を待機<br />
+          ・<strong>30分足 (30m)：</strong>直近高安値ブレイクでタイミングを検知
         </div>
       </div>
     </section>
-
   </main>
 
   <!-- ボトムナビゲーション -->
-  <nav class="bottom-nav fixed bottom-0 left-0 right-0 z-40 border-t border-slate-800/90 px-2 pb-[env(safe-area-inset-bottom)]">
-    <div class="max-w-3xl mx-auto grid grid-cols-3">
-      <button data-tab="dashboard" class="nav-btn py-2.5 flex flex-col items-center gap-1 text-blue-400 transition">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+  <nav class="bottom-nav">
+    <div class="bottom-nav-inner">
+      <button data-tab="dashboard" class="nav-btn active">
+        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h6v6H4V6zm10 0h6v6h-6V6zM4 16h6v4H4v-4zm10 0h6v4h-6v-4z" />
         </svg>
-        <span class="text-[10px] font-semibold">分析ダッシュボード</span>
+        <span>①分析</span>
       </button>
-      <button data-tab="chart" class="nav-btn py-2.5 flex flex-col items-center gap-1 text-slate-400 transition">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" />
+      <button data-tab="chart" class="nav-btn">
+        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M7 12l3-3 3 3 4-4M4 4v16h16" />
         </svg>
-        <span class="text-[10px] font-semibold">詳細チャート</span>
+        <span>②チャート</span>
       </button>
-      <button data-tab="settings" class="nav-btn py-2.5 flex flex-col items-center gap-1 text-slate-400 transition">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+      <button data-tab="settings" class="nav-btn">
+        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
         </svg>
-        <span class="text-[10px] font-semibold">解説 / 設定</span>
+        <span>③設定・解説</span>
       </button>
     </div>
   </nav>
 
   <script>
-    /**
-     * FX ダウ理論 MTF分析アプリ
-     * 単一HTML / 外部チャートライブラリ非依存 (HTML5 Canvas 自前描画)
-     */
+    (function () {
+      'use strict';
 
-    // 対象通貨ペア（主要8通貨ペア）
-    const PAIRS = [
-      { symbol: 'EUR/USD', base: 1.0845, digits: 5, pip: 0.0001, bias: 0.25 },
-      { symbol: 'USD/JPY', base: 154.20, digits: 3, pip: 0.01,   bias: 0.45 },
-      { symbol: 'GBP/USD', base: 1.2680, digits: 5, pip: 0.0001, bias: -0.35 },
-      { symbol: 'AUD/USD', base: 0.6540, digits: 5, pip: 0.0001, bias: -0.15 },
-      { symbol: 'USD/CHF', base: 0.8830, digits: 5, pip: 0.0001, bias: 0.10 },
-      { symbol: 'USD/CAD', base: 1.3890, digits: 5, pip: 0.0001, bias: 0.30 },
-      { symbol: 'NZD/USD', base: 0.5920, digits: 5, pip: 0.0001, bias: -0.40 },
-      { symbol: 'EUR/JPY', base: 167.25, digits: 3, pip: 0.01,   bias: 0.38 }
-    ];
-
-    const TIMEFRAMES = [
-      { id: 'MN1', label: '月足', api: '1month', sec: 86400 * 30, vol: 0.022 },
-      { id: 'W1',  label: '週足', api: '1week',  sec: 86400 * 7,  vol: 0.011 },
-      { id: 'D1',  label: '日足', api: '1day',   sec: 86400,      vol: 0.0055 },
-      { id: 'H4',  label: '4H',   api: '4h',     sec: 14400,      vol: 0.0028 },
-      { id: 'M30', label: '30M',  api: '30min',  sec: 1800,       vol: 0.0012 }
-    ];
-
-    // アプリ状態
-    const state = {
-      activeTab: 'dashboard',
-      selectedPair: 'USD/JPY',
-      selectedTf: 'H4',
-      swingN: parseInt(localStorage.getItem('dow_swing_n') || '4', 10),
-      apiKey: localStorage.getItem('dow_twelvedata_key') || '',
-      chartTheme: localStorage.getItem('dow_chart_theme') || 'modern',
-      tzOffset: parseInt(localStorage.getItem('dow_tz_offset') || '2', 10),
-      // チャート表示状態
-      visibleCount: 55,
-      offsetRight: 0,
-      isDragging: false,
-      lastX: 0,
-      // 全データ格納: data[symbol][tfId] = [{ time, open, high, low, close }, ...]
-      marketData: {}
-    };
-
-    // トースト通知ヘルパー (alert不使用)
-    function showToast(msg, type = 'info') {
-      const el = document.getElementById('toast');
-      el.textContent = msg;
-      el.className = 'fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-medium border transition-all duration-200 max-w-[90vw] text-center ';
-      if (type === 'success') el.className += 'bg-emerald-950/95 text-emerald-200 border-emerald-500/40';
-      else if (type === 'error') el.className += 'bg-rose-950/95 text-rose-200 border-rose-500/40';
-      else el.className += 'bg-slate-900/95 text-slate-200 border-slate-700';
-      el.classList.remove('hidden');
-      clearTimeout(el._timer);
-      el._timer = setTimeout(() => el.classList.add('hidden'), 2800);
-    }
-
-    // 決定論的な擬似乱数 (デモデータが毎回リアルに再現されるようにする)
-    function seededRandom(seed) {
-      let s = seed % 2147483647;
-      if (s <= 0) s += 2147483646;
-      return () => {
-        s = (s * 16807) % 2147483647;
-        return (s - 1) / 2147483646;
-      };
-    }
-
-    // デモ用のリアルなローソク足生成 (波動を持つ波形)
-    function generateDemoCandles(pair, tf, count = 110) {
-      const seedStr = pair.symbol + tf.id;
-      let seed = 0;
-      for (let i = 0; i < seedStr.length; i++) seed += seedStr.charCodeAt(i) * (i + 17);
-      const rand = seededRandom(seed);
-
-      const now = Math.floor(Date.now() / 1000);
-      const candles = [];
-      let price = pair.base * (1 - pair.bias * tf.vol * 18);
-
-      // トレンドの波を作る周期
-      const waveLen = tf.id === 'M30' ? 14 : tf.id === 'H4' ? 16 : 18;
-      for (let i = 0; i < count; i++) {
-        const time = now - (count - 1 - i) * tf.sec;
-        const cycle = Math.sin((i / waveLen) * Math.PI * 2 + seed * 0.1);
-        const drift = (pair.bias * 0.45 + cycle * 0.55) * tf.vol * price;
-        const noise = (rand() - 0.5) * tf.vol * price * 1.4;
-
-        const open = price;
-        let close = open + drift + noise;
-        const range = Math.abs(close - open) + rand() * tf.vol * price * 0.9;
-        const high = Math.max(open, close) + rand() * range * 0.65;
-        const low = Math.min(open, close) - rand() * range * 0.65;
-
-        candles.push({ time, open, high, low, close });
-        price = close;
-      }
-      return candles;
-    }
-
-    // 初期デモデータ生成
-    function initDemoData() {
-      PAIRS.forEach(pair => {
-        state.marketData[pair.symbol] = {};
-        TIMEFRAMES.forEach(tf => {
-          state.marketData[pair.symbol][tf.id] = generateDemoCandles(pair, tf, 110);
-        });
-      });
-    }
-
-    // Twelve Data API から実データ取得（選択中の通貨ペアの5時間足を順次取得）
-    async function fetchPairFromAPI(symbol) {
-      if (!state.apiKey) {
-        initDemoData();
-        renderAll();
-        showToast('デモデータを再生成しました');
-        return;
-      }
-
-      const container = document.getElementById('apiProgressContainer');
-      const bar = document.getElementById('apiProgressBar');
-      const countEl = document.getElementById('apiProgressCount');
-      const textEl = document.getElementById('apiProgressText');
-      container.classList.remove('hidden');
-
-      let successCount = 0;
-      for (let i = 0; i < TIMEFRAMES.length; i++) {
-        const tf = TIMEFRAMES[i];
-        textEl.textContent = `${symbol} (${tf.id}) を取得中...`;
-        countEl.textContent = `${i + 1}/${TIMEFRAMES.length}`;
-        bar.style.width = `${((i + 1) / TIMEFRAMES.length) * 100}%`;
-
+      // 安全な localStorage ヘルパー
+      function safeGet(key, fallback) {
         try {
-          const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(symbol)}&interval=${tf.api}&outputsize=100&apikey=${encodeURIComponent(state.apiKey)}`;
-          const res = await fetch(url);
-          const json = await res.json();
-          if (json.status === 'error') {
-            throw new Error(json.message || 'APIエラー');
-          }
-          if (Array.isArray(json.values)) {
-            const parsed = json.values.slice().reverse().map(v => ({
-              time: Math.floor(new Date(v.datetime.replace(' ', 'T') + 'Z').getTime() / 1000),
-              open: parseFloat(v.open),
-              high: parseFloat(v.high),
-              low: parseFloat(v.low),
-              close: parseFloat(v.close)
-            }));
-            state.marketData[symbol][tf.id] = parsed;
-            successCount++;
-          }
-        } catch (err) {
-          console.error(err);
-          showToast(`${symbol} ${tf.id}: ${err.message}`, 'error');
-        }
-        // 無料プラン 8req/分対策として短いウェイト
-        if (i < TIMEFRAMES.length - 1) await new Promise(r => setTimeout(r, 350));
-      }
-
-      setTimeout(() => container.classList.add('hidden'), 600);
-      if (successCount > 0) {
-        showToast(`${symbol} の実データを取得しました (${successCount}/5)`, 'success');
-      }
-      renderAll();
-    }
-
-    /**
-     * ダウ理論 山谷（スイングハイ・スイングロー）判定ロジック
-     * 前後 n 本と比較して高値/安値となるポイントを抽出
-     */
-    function detectDow(candles, n) {
-      const swings = []; // { index, type: 'H'|'L', price, time, label: 'HH'|'HL'|'LH'|'LL'|'H'|'L' }
-      if (!candles || candles.length < n * 2 + 1) {
-        return { swings: [], trend: 'range', keyLevel: null, lastHigh: null, lastLow: null };
-      }
-
-      for (let i = n; i < candles.length - n; i++) {
-        let isHigh = true;
-        let isLow = true;
-        for (let j = i - n; j <= i + n; j++) {
-          if (j === i) continue;
-          if (candles[j].high >= candles[i].high) isHigh = false;
-          if (candles[j].low <= candles[i].low) isLow = false;
-        }
-        if (isHigh) {
-          swings.push({ index: i, type: 'H', price: candles[i].high, time: candles[i].time, label: 'H' });
-        } else if (isLow) {
-          swings.push({ index: i, type: 'L', price: candles[i].low, time: candles[i].time, label: 'L' });
+          const val = window.localStorage.getItem(key);
+          return val !== null ? val : fallback;
+        } catch (e) {
+          return fallback;
         }
       }
 
-      // 同じタイプが連続した場合は、より高い山／より低い谷だけを残す
-      const cleaned = [];
-      for (const s of swings) {
-        if (cleaned.length === 0) {
-          cleaned.push(s);
-          continue;
-        }
-        const prev = cleaned[cleaned.length - 1];
-        if (prev.type === s.type) {
-          if ((s.type === 'H' && s.price > prev.price) || (s.type === 'L' && s.price < prev.price)) {
-            cleaned[cleaned.length - 1] = s;
-          }
-        } else {
-          cleaned.push(s);
+      function safeSet(key, value) {
+        try {
+          window.localStorage.setItem(key, value);
+        } catch (e) {
+          // ストレージ制限時は無視
         }
       }
 
-      // HH / HL / LH / LL ラベリング
-      let prevH = null;
-      let prevL = null;
-      for (const s of cleaned) {
-        if (s.type === 'H') {
-          if (prevH) s.label = s.price > prevH.price ? 'HH' : 'LH';
-          prevH = s;
-        } else {
-          if (prevL) s.label = s.price > prevL.price ? 'HL' : 'LL';
-          prevL = s;
+      function safeRemove(key) {
+        try {
+          window.localStorage.removeItem(key);
+        } catch (e) {
+          // 無視
         }
       }
 
-      // トレンド判定
-      const highs = cleaned.filter(s => s.type === 'H');
-      const lows = cleaned.filter(s => s.type === 'L');
-      let trend = 'range';
-      let keyLevel = null;
+      // 必須の主要8通貨ペア（USD/CHFは含めずGBP/JPYを含める）
+      const PAIRS = [
+        { symbol: 'EUR/USD', base: 1.0850, digits: 5, pip: 0.0001, bias: 0.30 },
+        { symbol: 'USD/JPY', base: 154.50, digits: 3, pip: 0.01,   bias: 0.45 },
+        { symbol: 'GBP/USD', base: 1.2650, digits: 5, pip: 0.0001, bias: -0.35 },
+        { symbol: 'GBP/JPY', base: 195.50, digits: 3, pip: 0.01,   bias: 0.28 },
+        { symbol: 'AUD/USD', base: 0.6550, digits: 5, pip: 0.0001, bias: -0.22 },
+        { symbol: 'EUR/JPY', base: 167.60, digits: 3, pip: 0.01,   bias: 0.38 },
+        { symbol: 'AUD/JPY', base: 101.20, digits: 3, pip: 0.01,   bias: -0.10 },
+        { symbol: 'USD/CAD', base: 1.3850, digits: 5, pip: 0.0001, bias: 0.25 }
+      ];
 
-      if (highs.length >= 2 && lows.length >= 2) {
-        const h1 = highs[highs.length - 1], h2 = highs[highs.length - 2];
-        const l1 = lows[lows.length - 1], l2 = lows[lows.length - 2];
-        if (h1.price > h2.price && l1.price > l2.price) {
-          trend = 'up';
-          keyLevel = l1.price; // 押し安値
-        } else if (h1.price < h2.price && l1.price < l2.price) {
-          trend = 'down';
-          keyLevel = h1.price; // 戻り高値
-        } else {
-          keyLevel = l1.price;
-        }
+      // 時間足定義
+      const TIMEFRAMES = [
+        { id: 'MN1', label: '1M',  api: '1month', sec: 2592000, vol: 0.022 },
+        { id: 'W1',  label: '1W',  api: '1week',  sec: 604800,  vol: 0.013 },
+        { id: 'D1',  label: '1D',  api: '1day',   sec: 86400,   vol: 0.006 },
+        { id: 'H4',  label: '4H',  api: '4h',     sec: 14400,   vol: 0.0032 },
+        { id: 'M30', label: '30m', api: '30min',  sec: 1800,    vol: 0.0016 }
+      ];
+
+      // 初期状態
+      let savedTimestamps = [];
+      try {
+        const parsed = JSON.parse(safeGet('dow_api_timestamps', '[]'));
+        if (Array.isArray(parsed)) savedTimestamps = parsed;
+      } catch (e) {
+        savedTimestamps = [];
       }
 
-      return {
-        swings: cleaned,
-        trend,
-        keyLevel,
-        lastHigh: highs.length ? highs[highs.length - 1].price : null,
-        lastLow: lows.length ? lows[lows.length - 1].price : null
+      const state = {
+        activeTab: 'dashboard',
+        selectedPair: 'EUR/USD',
+        selectedTf: 'H4',
+        swingN: Math.min(10, Math.max(2, parseInt(safeGet('dow_swing_n', '4'), 10) || 4)),
+        apiKey: safeGet('dow_twelvedata_key', ''),
+        chartTheme: safeGet('dow_chart_theme', 'xm'),
+        tzOffset: parseInt(safeGet('dow_tz_offset', '2'), 10) || 2,
+        visibleCount: 60,
+        offsetRight: 0,
+        isDragging: false,
+        lastX: 0,
+        isFetching: false,
+        marketData: {},
+        apiQuota: {
+          limitPerMin: 8,
+          limitPerDay: 800,
+          usedToday: parseInt(safeGet('dow_api_used_day', '0'), 10) || 0,
+          dayKey: safeGet('dow_api_day_key', ''),
+          timestamps: savedTimestamps
+        }
       };
-    }
 
-    // ペアのマルチタイムフレーム総合分析
-    function analyzePairMTF(symbol) {
-      const tfResults = {};
-      TIMEFRAMES.forEach(tf => {
-        const candles = state.marketData[symbol][tf.id] || [];
-        tfResults[tf.id] = detectDow(candles, state.swingN);
-      });
-
-      const scoreMap = { up: 1, down: -1, range: 0 };
-      const mn = scoreMap[tfResults.MN1.trend];
-      const w1 = scoreMap[tfResults.W1.trend];
-      const d1 = scoreMap[tfResults.D1.trend];
-      const h4 = scoreMap[tfResults.H4.trend];
-      const m30 = scoreMap[tfResults.M30.trend];
-
-      // 重み付けスコア (-100 ~ +100)
-      const score = Math.round((mn * 20 + w1 * 25 + d1 * 25 + h4 * 20 + m30 * 10));
-      let signal = 'wait';
-      let signalLabel = '様子見';
-      if (score >= 40) { signal = 'buy'; signalLabel = '買い優勢'; }
-      else if (score <= -40) { signal = 'sell'; signalLabel = '売り優勢'; }
-
-      // 自動戦略コメント生成
-      let comment = '';
-      const upperSum = mn + w1 + d1;
-      if (upperSum >= 2) {
-        if (h4 === 1 && m30 === 1) comment = '上位足（月・週・日）が上昇で一致し、4H・30Mも上昇継続中。押し目からの順張り買いが最も優位性の高い局面です。';
-        else if (h4 === 1) comment = '上位足が上昇トレンド。4Hは上昇中ですが30Mで調整待ちの可能性があります。30Mの直近戻り高値ブレイク（上昇転換）を待機しましょう。';
-        else comment = '上位足は上昇優勢ですが、4Hで押し目形成中（またはレンジ）。4Hの下げ止まりと30Mの上昇ダウ転換を確認してから買いを検討してください。';
-      } else if (upperSum <= -2) {
-        if (h4 === -1 && m30 === -1) comment = '上位足（月・週・日）が下降で一致し、4H・30Mも下降継続中。戻り売りが優位性の高い局面です。';
-        else if (h4 === -1) comment = '上位足が下降トレンド。4Hは下降中なので、30Mの戻り完了・押し安値ブレイク（下降転換）でタイミングを計ります。';
-        else comment = '上位足は下降優勢ですが、4Hで戻り形成中（またはレンジ）。4Hの上値抑えと30Mの下降ダウ転換を待ちましょう。';
-      } else {
-        comment = '上位足（月・週・日）の方向感が一致していません。無理にエントリーせず、日足と4Hのトレンドが揃うまで「様子見」を推奨します。';
+      // トースト表示
+      let toastTimer = null;
+      function showToast(msg, type) {
+        const el = document.getElementById('toast');
+        if (!el) return;
+        el.textContent = msg;
+        el.className = '';
+        if (type === 'success') el.classList.add('success');
+        else if (type === 'error') el.classList.add('error');
+        el.classList.remove('hidden');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
       }
 
-      return { tfResults, score, signal, signalLabel, comment };
-    }
-
-    // トレンド表示用バッジ
-    function trendBadgeHTML(trend, label) {
-      if (trend === 'up') {
-        return `<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold">${label} ↑</span>`;
-      } else if (trend === 'down') {
-        return `<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[10px] font-bold">${label} ↓</span>`;
+      // API残り回数の同期・保存
+      function syncApiQuota() {
+        const today = new Date().toISOString().slice(0, 10);
+        if (state.apiQuota.dayKey !== today) {
+          state.apiQuota.dayKey = today;
+          state.apiQuota.usedToday = 0;
+          safeSet('dow_api_day_key', today);
+          safeSet('dow_api_used_day', '0');
+        }
+        const now = Date.now();
+        state.apiQuota.timestamps = state.apiQuota.timestamps.filter(t => typeof t === 'number' && (now - t) < 60000);
+        safeSet('dow_api_timestamps', JSON.stringify(state.apiQuota.timestamps));
       }
-      return `<span class="px-1.5 py-0.5 rounded bg-slate-700/60 text-slate-300 border border-slate-600/40 text-[10px] font-semibold">${label} →</span>`;
-    }
 
-    // ダッシュボード描画
-    function renderDashboard() {
-      const list = document.getElementById('pairList');
-      let buyCount = 0, sellCount = 0, waitCount = 0;
+      function recordApiCall() {
+        syncApiQuota();
+        state.apiQuota.timestamps.push(Date.now());
+        state.apiQuota.usedToday += 1;
+        safeSet('dow_api_timestamps', JSON.stringify(state.apiQuota.timestamps));
+        safeSet('dow_api_used_day', String(state.apiQuota.usedToday));
+        updateApiQuotaUI();
+      }
 
-      const html = PAIRS.map(pair => {
-        const res = analyzePairMTF(pair.symbol);
-        if (res.signal === 'buy') buyCount++;
-        else if (res.signal === 'sell') sellCount++;
-        else waitCount++;
+      function getApiRemaining() {
+        syncApiQuota();
+        const remMin = Math.max(0, state.apiQuota.limitPerMin - state.apiQuota.timestamps.length);
+        const remDay = Math.max(0, state.apiQuota.limitPerDay - state.apiQuota.usedToday);
+        return { remMin, remDay };
+      }
 
-        const candlesD1 = state.marketData[pair.symbol].D1 || [];
-        const last = candlesD1[candlesD1.length - 1];
-        const prev = candlesD1[candlesD1.length - 2] || last;
-        const chgPct = prev ? ((last.close - prev.close) / prev.close) * 100 : 0;
+      function updateApiQuotaUI() {
+        const { remMin, remDay } = getApiRemaining();
+        const minStr = remMin + '/' + state.apiQuota.limitPerMin;
+        const dayStr = remDay + '/' + state.apiQuota.limitPerDay;
+        const minClass = remMin === 0 ? 'text-bear' : remMin <= 2 ? 'text-warn' : 'text-cyan';
+        const dayClass = remDay === 0 ? 'text-bear' : remDay <= 50 ? 'text-warn' : 'text-bull';
 
-        const sigClass = res.signal === 'buy'
-          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-          : res.signal === 'sell'
-          ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
-          : 'bg-slate-700/50 text-slate-300 border-slate-600/50';
+        ['quotaMinText', 'quotaMinMobile', 'quotaMinSettings'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) {
+            el.textContent = minStr;
+            el.className = minClass;
+          }
+        });
+        ['quotaDayText', 'quotaDayMobile', 'quotaDaySettings'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) {
+            el.textContent = dayStr;
+            el.className = dayClass;
+          }
+        });
+      }
 
-        const scoreColor = res.score >= 40 ? 'text-emerald-400' : res.score <= -40 ? 'text-rose-400' : 'text-slate-300';
+      // レート制限時のカウントダウン待機
+      async function waitWithCountdown(waitSeconds, label) {
+        const wrap = document.getElementById('apiWaitContainer');
+        const labelEl = document.getElementById('apiWaitLabel');
+        const countEl = document.getElementById('apiWaitCountdown');
+        if (wrap) wrap.classList.remove('hidden');
+        if (labelEl) labelEl.textContent = label || 'APIウェイト中...';
 
-        return `
-          <button onclick="openPairChart('${pair.symbol}')" class="w-full text-left bg-slate-900/85 hover:bg-slate-800/90 active:scale-[0.99] border border-slate-800 rounded-2xl p-3.5 transition shadow-sm">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2">
-                <span class="text-sm font-bold text-white">${pair.symbol}</span>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${sigClass}">${res.signalLabel}</span>
-              </div>
-              <div class="text-right font-mono">
-                <span class="text-sm font-bold text-slate-100">${last ? last.close.toFixed(pair.digits) : '-'}</span>
-                <span class="ml-1.5 text-[11px] ${chgPct >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${chgPct >= 0 ? '+' : ''}${chgPct.toFixed(2)}%</span>
-              </div>
-            </div>
+        let remaining = Math.max(1, Math.ceil(waitSeconds));
+        while (remaining > 0) {
+          if (countEl) countEl.textContent = '残り ' + remaining + ' 秒';
+          await new Promise(r => setTimeout(r, 1000));
+          remaining -= 1;
+          updateApiQuotaUI();
+        }
+        if (wrap) wrap.classList.add('hidden');
+      }
 
-            <div class="flex items-center justify-between mt-2.5 gap-2">
-              <div class="flex flex-wrap gap-1">
-                ${trendBadgeHTML(res.tfResults.MN1.trend, 'MN')}
-                ${trendBadgeHTML(res.tfResults.W1.trend, 'W1')}
-                ${trendBadgeHTML(res.tfResults.D1.trend, 'D1')}
-                ${trendBadgeHTML(res.tfResults.H4.trend, '4H')}
-                ${trendBadgeHTML(res.tfResults.M30.trend, '30M')}
-              </div>
-              <div class="text-right shrink-0">
-                <span class="text-[10px] text-slate-500">SCORE</span>
-                <div class="text-xs font-mono font-bold ${scoreColor}">${res.score > 0 ? '+' : ''}${res.score}</div>
-              </div>
-            </div>
-          </button>
-        `;
-      }).join('');
+      // 決定論的な擬似乱数
+      function seededRandom(seed) {
+        let s = seed % 2147483647;
+        if (s <= 0) s += 2147483646;
+        return function () {
+          s = (s * 16807) % 2147483647;
+          return (s - 1) / 2147483646;
+        };
+      }
 
-      list.innerHTML = html;
-      document.getElementById('statBuyCount').textContent = buyCount;
-      document.getElementById('statSellCount').textContent = sellCount;
-      document.getElementById('statWaitCount').textContent = waitCount;
-    }
+      // デモローソク足生成
+      function generateDemoCandles(pair, tf, count) {
+        const len = count || 110;
+        const seedStr = pair.symbol + '_' + tf.id;
+        let seed = 0;
+        for (let i = 0; i < seedStr.length; i++) {
+          seed += seedStr.charCodeAt(i) * (i + 17);
+        }
+        const rand = seededRandom(seed);
+        const now = Math.floor(Date.now() / 1000);
+        const candles = [];
+        let price = pair.base * (1 - pair.bias * tf.vol * 16);
+        const waveLen = tf.id === 'M30' ? 14 : tf.id === 'H4' ? 16 : 18;
 
-    // 詳細チャートへ移動
-    window.openPairChart = function(symbol) {
-      state.selectedPair = symbol;
-      state.offsetRight = 0;
-      switchTab('chart');
-    };
+        for (let i = 0; i < len; i++) {
+          const time = now - (len - 1 - i) * tf.sec;
+          const cycle = Math.sin((i / waveLen) * Math.PI * 2 + seed * 0.1);
+          const drift = (pair.bias * 0.45 + cycle * 0.55) * tf.vol * price;
+          const noise = (rand() - 0.5) * tf.vol * price * 1.35;
 
-    // 詳細チャートの通貨ペアセレクター・情報更新
-    function renderDetailHeader() {
-      const sel = document.getElementById('chartPairSelector');
-      sel.innerHTML = PAIRS.map(p => {
-        const active = p.symbol === state.selectedPair;
-        return `<button onclick="selectChartPair('${p.symbol}')" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${active ? 'bg-blue-600 text-white border-blue-500' : 'bg-slate-900 text-slate-300 border-slate-800'}">${p.symbol}</button>`;
-      }).join('');
+          const open = price;
+          const close = open + drift + noise;
+          const range = Math.abs(close - open) + rand() * tf.vol * price * 0.85;
+          const high = Math.max(open, close) + rand() * range * 0.65;
+          const low = Math.min(open, close) - rand() * range * 0.65;
 
-      const pair = PAIRS.find(p => p.symbol === state.selectedPair);
-      const res = analyzePairMTF(state.selectedPair);
-      const candles = state.marketData[state.selectedPair][state.selectedTf] || [];
-      const last = candles[candles.length - 1];
-      const prev = candles[candles.length - 2] || last;
-      const chgPct = prev ? ((last.close - prev.close) / prev.close) * 100 : 0;
+          candles.push({ time, open, high, low, close });
+          price = close;
+        }
+        return candles;
+      }
 
-      document.getElementById('detailPairName').textContent = pair.symbol;
-      document.getElementById('detailPrice').textContent = last ? last.close.toFixed(pair.digits) : '-';
-      const chgEl = document.getElementById('detailChange');
-      chgEl.textContent = `${chgPct >= 0 ? '+' : ''}${chgPct.toFixed(2)}%`;
-      chgEl.className = chgPct >= 0 ? 'text-emerald-400' : 'text-rose-400';
+      function initDemoData() {
+        PAIRS.forEach(pair => {
+          state.marketData[pair.symbol] = {};
+          TIMEFRAMES.forEach(tf => {
+            state.marketData[pair.symbol][tf.id] = generateDemoCandles(pair, tf, 110);
+          });
+        });
+      }
 
-      const sigEl = document.getElementById('detailSignalBadge');
-      sigEl.textContent = res.signalLabel;
-      sigEl.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold border ' + (
-        res.signal === 'buy' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' :
-        res.signal === 'sell' ? 'bg-rose-500/20 text-rose-300 border-rose-500/40' :
-        'bg-slate-700/50 text-slate-300 border-slate-600/50'
-      );
+      // Twelve Data API 順次取得（レート制限自動待機付き）
+      async function fetchPairFromAPI(symbol) {
+        if (state.isFetching) {
+          showToast('現在データ取得中です...');
+          return;
+        }
+        if (!state.apiKey) {
+          initDemoData();
+          renderAll();
+          showToast('デモデータを再生成しました');
+          return;
+        }
 
-      const scoreEl = document.getElementById('detailScore');
-      scoreEl.textContent = `${res.score > 0 ? '+' : ''}${res.score}`;
-      scoreEl.className = 'text-xl font-bold font-mono ' + (res.score >= 40 ? 'text-emerald-400' : res.score <= -40 ? 'text-rose-400' : 'text-slate-300');
+        state.isFetching = true;
+        const container = document.getElementById('apiProgressContainer');
+        const bar = document.getElementById('apiProgressBar');
+        const countEl = document.getElementById('apiProgressCount');
+        const textEl = document.getElementById('apiProgressText');
+        if (container) container.classList.remove('hidden');
 
-      // 時間足ボタン状態
-      document.querySelectorAll('.tf-btn').forEach(btn => {
-        const tf = btn.dataset.tf;
-        const active = tf === state.selectedTf;
-        btn.className = 'tf-btn py-2 rounded-xl text-xs font-bold border transition ' + (
-          active ? 'bg-blue-600 text-white border-blue-400 shadow' : 'bg-slate-950/70 text-slate-300 border-slate-800 hover:bg-slate-800'
-        );
-      });
+        let successCount = 0;
+        try {
+          for (let i = 0; i < TIMEFRAMES.length; i++) {
+            const tf = TIMEFRAMES[i];
+            const { remMin, remDay } = getApiRemaining();
 
-      const currentDow = res.tfResults[state.selectedTf];
-      const trendTextEl = document.getElementById('chartTfTrend');
-      if (currentDow.trend === 'up') { trendTextEl.textContent = `${state.selectedTf}: 上昇トレンド`; trendTextEl.className = 'font-bold text-emerald-400'; }
-      else if (currentDow.trend === 'down') { trendTextEl.textContent = `${state.selectedTf}: 下降トレンド`; trendTextEl.className = 'font-bold text-rose-400'; }
-      else { trendTextEl.textContent = `${state.selectedTf}: レンジ`; trendTextEl.className = 'font-bold text-slate-300'; }
+            if (remDay <= 0) {
+              showToast('本日のAPI利用上限(800回)に達しました', 'error');
+              break;
+            }
 
-      document.getElementById('chartNLabel').textContent = state.swingN;
-      document.getElementById('strategyComment').textContent = res.comment;
+            if (remMin <= 0 && state.apiQuota.timestamps.length > 0) {
+              const oldest = Math.min.apply(null, state.apiQuota.timestamps);
+              const waitSec = Math.ceil((60000 - (Date.now() - oldest)) / 1000) + 1;
+              if (textEl) textEl.textContent = symbol + ' (' + tf.id + ') 待機中...';
+              await waitWithCountdown(waitSec, 'APIウェイト中...');
+            }
 
-      // 損切り・利確目安 (H4または現在の足ベース)
-      const refDow = res.tfResults[state.selectedTf];
-      const slEl = document.getElementById('slEstimate');
-      const tpEl = document.getElementById('tpEstimate');
-      if (last && refDow.lastLow && refDow.lastHigh) {
-        if (res.signal === 'sell') {
-          const sl = refDow.lastHigh;
-          const risk = Math.max(sl - last.close, pair.pip * 5);
-          slEl.textContent = sl.toFixed(pair.digits);
-          tpEl.textContent = (last.close - risk * 2).toFixed(pair.digits);
+            if (textEl) textEl.textContent = symbol + ' (' + tf.id + ') を取得中...';
+            if (countEl) countEl.textContent = (i + 1) + '/' + TIMEFRAMES.length;
+            if (bar) bar.style.width = (((i + 1) / TIMEFRAMES.length) * 100) + '%';
+
+            try {
+              recordApiCall();
+              const url = 'https://api.twelvedata.com/time_series?symbol=' +
+                encodeURIComponent(symbol) +
+                '&interval=' + encodeURIComponent(tf.api) +
+                '&outputsize=100&apikey=' + encodeURIComponent(state.apiKey);
+
+              const res = await fetch(url);
+              const json = await res.json();
+
+              if (res.status === 429 || json.code === 429 || (json.status === 'error' && /limit|credits/i.test(json.message || ''))) {
+                await waitWithCountdown(60, 'APIウェイト中...');
+                i -= 1;
+                continue;
+              }
+
+              if (json.status === 'error') {
+                throw new Error(json.message || 'APIエラー');
+              }
+
+              if (Array.isArray(json.values) && json.values.length > 0) {
+                const parsed = json.values.slice().reverse().map(v => {
+                  const dtStr = (v.datetime || '').replace(' ', 'T');
+                  const ms = new Date(dtStr.indexOf('Z') >= 0 ? dtStr : dtStr + 'Z').getTime();
+                  return {
+                    time: isNaN(ms) ? Math.floor(Date.now() / 1000) : Math.floor(ms / 1000),
+                    open: parseFloat(v.open),
+                    high: parseFloat(v.high),
+                    low: parseFloat(v.low),
+                    close: parseFloat(v.close)
+                  };
+                });
+                state.marketData[symbol][tf.id] = parsed;
+                successCount += 1;
+              }
+            } catch (err) {
+              showToast(symbol + ' ' + tf.id + ': ' + err.message, 'error');
+            }
+
+            if (i < TIMEFRAMES.length - 1) {
+              await new Promise(r => setTimeout(r, 350));
+            }
+          }
+        } finally {
+          state.isFetching = false;
+          const waitBox = document.getElementById('apiWaitContainer');
+          if (waitBox) waitBox.classList.add('hidden');
+          setTimeout(() => {
+            if (container) container.classList.add('hidden');
+          }, 700);
+          renderAll();
+          if (successCount > 0) {
+            showToast(symbol + ' の実データを取得しました (' + successCount + '/5)', 'success');
+          }
+        }
+      }
+
+      // ダウ理論 山谷（スイング）判定
+      function detectDow(candles, n) {
+        if (!candles || candles.length < n * 2 + 1) {
+          return { swings: [], trend: 'range', keyLevel: null, lastHigh: null, lastLow: null };
+        }
+
+        const raw = [];
+        for (let i = n; i < candles.length - n; i++) {
+          let isHigh = true;
+          let isLow = true;
+          for (let j = i - n; j <= i + n; j++) {
+            if (j === i) continue;
+            if (candles[j].high >= candles[i].high) isHigh = false;
+            if (candles[j].low <= candles[i].low) isLow = false;
+          }
+          if (isHigh) {
+            raw.push({ index: i, type: 'H', price: candles[i].high, time: candles[i].time, label: 'H' });
+          } else if (isLow) {
+            raw.push({ index: i, type: 'L', price: candles[i].low, time: candles[i].time, label: 'L' });
+          }
+        }
+
+        const cleaned = [];
+        for (let i = 0; i < raw.length; i++) {
+          const s = raw[i];
+          if (cleaned.length === 0) {
+            cleaned.push(s);
+            continue;
+          }
+          const prev = cleaned[cleaned.length - 1];
+          if (prev.type === s.type) {
+            if ((s.type === 'H' && s.price > prev.price) || (s.type === 'L' && s.price < prev.price)) {
+              cleaned[cleaned.length - 1] = s;
+            }
+          } else {
+            cleaned.push(s);
+          }
+        }
+
+        let prevH = null;
+        let prevL = null;
+        for (let i = 0; i < cleaned.length; i++) {
+          const s = cleaned[i];
+          if (s.type === 'H') {
+            if (prevH) s.label = s.price > prevH.price ? 'HH' : 'LH';
+            prevH = s;
+          } else {
+            if (prevL) s.label = s.price > prevL.price ? 'HL' : 'LL';
+            prevL = s;
+          }
+        }
+
+        const highs = cleaned.filter(s => s.type === 'H');
+        const lows = cleaned.filter(s => s.type === 'L');
+        let trend = 'range';
+        let keyLevel = null;
+
+        if (highs.length >= 2 && lows.length >= 2) {
+          const h1 = highs[highs.length - 1];
+          const h2 = highs[highs.length - 2];
+          const l1 = lows[lows.length - 1];
+          const l2 = lows[lows.length - 2];
+          if (h1.price > h2.price && l1.price > l2.price) {
+            trend = 'up';
+            keyLevel = l1.price;
+          } else if (h1.price < h2.price && l1.price < l2.price) {
+            trend = 'down';
+            keyLevel = h1.price;
+          } else {
+            keyLevel = l1.price;
+          }
+        }
+
+        return {
+          swings: cleaned,
+          trend,
+          keyLevel,
+          lastHigh: highs.length ? highs[highs.length - 1].price : null,
+          lastLow: lows.length ? lows[lows.length - 1].price : null
+        };
+      }
+
+      // MTF総合分析
+      function analyzePairMTF(symbol) {
+        const tfResults = {};
+        TIMEFRAMES.forEach(tf => {
+          const candles = (state.marketData[symbol] && state.marketData[symbol][tf.id]) || [];
+          tfResults[tf.id] = detectDow(candles, state.swingN);
+        });
+
+        const map = { up: 1, down: -1, range: 0 };
+        const mn = map[tfResults.MN1.trend];
+        const w1 = map[tfResults.W1.trend];
+        const d1 = map[tfResults.D1.trend];
+        const h4 = map[tfResults.H4.trend];
+        const m30 = map[tfResults.M30.trend];
+
+        const score = Math.round(mn * 20 + w1 * 25 + d1 * 25 + h4 * 20 + m30 * 10);
+        let signal = 'wait';
+        let signalLabel = '様子見';
+        if (score >= 40) { signal = 'buy'; signalLabel = '買い優勢'; }
+        else if (score <= -40) { signal = 'sell'; signalLabel = '売り優勢'; }
+
+        let comment = '';
+        const upperSum = mn + w1 + d1;
+        if (upperSum >= 2) {
+          if (h4 === 1 && m30 === 1) {
+            comment = '上位足が上昇で一致し4H・30mも上昇継続。押し目からの順張り買いが優位です。';
+          } else if (h4 === 1) {
+            comment = '上位足上昇・4H上昇中。30mの調整完了・高値ブレイクで買いタイミングを待機。';
+          } else {
+            comment = '上位足は上昇優勢。4Hの下げ止まりと30mの上昇転換を確認してから買いを検討。';
+          }
+        } else if (upperSum <= -2) {
+          if (h4 === -1 && m30 === -1) {
+            comment = '上位足が下降で一致し4H・30mも下降継続。戻り売りが優位です。';
+          } else if (h4 === -1) {
+            comment = '上位足下降・4H下降中。30mの戻り完了・安値ブレイクで売りタイミングを待機。';
+          } else {
+            comment = '上位足は下降優勢。4Hの上値抑えと30mの下降転換を待ちましょう。';
+          }
         } else {
-          const sl = refDow.lastLow;
-          const risk = Math.max(last.close - sl, pair.pip * 5);
-          slEl.textContent = sl.toFixed(pair.digits);
-          tpEl.textContent = (last.close + risk * 2).toFixed(pair.digits);
+          comment = '上位足（月・週・日）の方向感が不一致。トレンドが揃うまで様子見推奨です。';
         }
-      } else {
-        slEl.textContent = '-';
-        tpEl.textContent = '-';
+
+        return { tfResults, score, signal, signalLabel, comment };
       }
 
-      // チェックリスト
-      const upperAligned = Math.abs((res.tfResults.MN1.trend === 'up' ? 1 : res.tfResults.MN1.trend === 'down' ? -1 : 0) +
-        (res.tfResults.W1.trend === 'up' ? 1 : res.tfResults.W1.trend === 'down' ? -1 : 0) +
-        (res.tfResults.D1.trend === 'up' ? 1 : res.tfResults.D1.trend === 'down' ? -1 : 0)) >= 2;
-      const h4Ok = res.tfResults.H4.trend !== 'range';
-      const m30Ok = res.tfResults.M30.trend === res.tfResults.H4.trend && h4Ok;
-
-      document.getElementById('checklistItems').innerHTML = [
-        { ok: upperAligned, text: '上位足（月・週・日）の2つ以上が同方向' },
-        { ok: h4Ok, text: '4時間足 (H4) が明確なダウを形成中' },
-        { ok: m30Ok, text: '30分足 (M30) が上位足方向へ転換・一致' }
-      ].map(item => `
-        <div class="flex items-center gap-2 p-2 rounded-xl bg-slate-950/60 border border-slate-800/80">
-          <span class="w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold ${item.ok ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40' : 'bg-slate-800 text-slate-500 border border-slate-700'}">${item.ok ? '✓' : '−'}</span>
-          <span class="${item.ok ? 'text-slate-200' : 'text-slate-400'}">${item.text}</span>
-        </div>
-      `).join('');
-    }
-
-    window.selectChartPair = function(symbol) {
-      state.selectedPair = symbol;
-      state.offsetRight = 0;
-      renderDetailHeader();
-      drawChart();
-    };
-
-    // Canvas ローソク足・ダウ波動・転換ライン描画
-    function drawChart() {
-      const canvas = document.getElementById('chartCanvas');
-      const container = document.getElementById('canvasContainer');
-      if (!canvas || !container || state.activeTab !== 'chart') return;
-
-      const dpr = window.devicePixelRatio || 1;
-      const width = container.clientWidth;
-      const height = container.clientHeight;
-      canvas.width = Math.floor(width * dpr);
-      canvas.height = Math.floor(height * dpr);
-      const ctx = canvas.getContext('2d');
-      ctx.scale(dpr, dpr);
-
-      const pair = PAIRS.find(p => p.symbol === state.selectedPair);
-      const candles = state.marketData[state.selectedPair][state.selectedTf] || [];
-      if (candles.length === 0) return;
-
-      const dow = detectDow(candles, state.swingN);
-
-      // テーマ配色
-      const isXM = state.chartTheme === 'xm';
-      const bg = isXM ? '#000000' : '#0f172a';
-      const gridColor = isXM ? 'rgba(255,255,255,0.08)' : 'rgba(148,163,184,0.12)';
-      const bullFill = isXM ? '#000000' : '#10b981';
-      const bullStroke = isXM ? '#00ff00' : '#10b981';
-      const bearFill = isXM ? '#ffffff' : '#f43f5e';
-      const bearStroke = isXM ? '#00ff00' : '#f43f5e';
-      const textColor = isXM ? '#cbd5e1' : '#94a3b8';
-
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, width, height);
-
-      const padTop = 28, padBottom = 26, padLeft = 8, padRight = 58;
-      const chartW = width - padLeft - padRight;
-      const chartH = height - padTop - padBottom;
-
-      const total = candles.length;
-      const count = Math.min(state.visibleCount, total);
-      const maxOffset = Math.max(0, total - count);
-      state.offsetRight = Math.max(0, Math.min(state.offsetRight, maxOffset));
-
-      const startIdx = total - count - state.offsetRight;
-      const endIdx = startIdx + count;
-      const visible = candles.slice(startIdx, endIdx);
-
-      let minP = Infinity, maxP = -Infinity;
-      visible.forEach(c => {
-        if (c.low < minP) minP = c.low;
-        if (c.high > maxP) maxP = c.high;
-      });
-      const range = (maxP - minP) || (pair.pip * 10);
-      minP -= range * 0.08;
-      maxP += range * 0.08;
-      const priceRange = maxP - minP;
-
-      const yOf = p => padTop + chartH - ((p - minP) / priceRange) * chartH;
-      const stepX = chartW / count;
-      const xOf = idx => padLeft + (idx - startIdx + 0.5) * stepX;
-
-      // 水平グリッド & 価格メモリ
-      ctx.strokeStyle = gridColor;
-      ctx.lineWidth = 1;
-      ctx.font = '10px monospace';
-      ctx.fillStyle = textColor;
-      ctx.textAlign = 'left';
-      const gridSteps = 5;
-      for (let i = 0; i <= gridSteps; i++) {
-        const y = padTop + (chartH / gridSteps) * i;
-        const p = maxP - (priceRange / gridSteps) * i;
-        ctx.beginPath();
-        ctx.moveTo(padLeft, y);
-        ctx.lineTo(width - padRight, y);
-        ctx.stroke();
-        ctx.fillText(p.toFixed(pair.digits), width - padRight + 5, y + 3);
+      function tfBadgeHTML(trend, label) {
+        if (trend === 'up') return '<span class="tf-badge tf-up">' + label + ' ↑</span>';
+        if (trend === 'down') return '<span class="tf-badge tf-down">' + label + ' ↓</span>';
+        return '<span class="tf-badge tf-range">' + label + ' →</span>';
       }
 
-      // 転換ライン (押し安値 / 戻り高値)
-      if (dow.keyLevel !== null && dow.keyLevel >= minP && dow.keyLevel <= maxP) {
-        const ky = yOf(dow.keyLevel);
-        ctx.save();
-        ctx.setLineDash([4, 4]);
-        ctx.strokeStyle = '#f59e0b';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(padLeft, ky);
-        ctx.lineTo(width - padRight, ky);
-        ctx.stroke();
-        ctx.restore();
+      // ダッシュボード描画
+      function renderDashboard() {
+        const list = document.getElementById('pairList');
+        if (!list) return;
+
+        let buyCount = 0;
+        let sellCount = 0;
+        let waitCount = 0;
+        list.innerHTML = '';
+
+        PAIRS.forEach(pair => {
+          const res = analyzePairMTF(pair.symbol);
+          if (res.signal === 'buy') buyCount += 1;
+          else if (res.signal === 'sell') sellCount += 1;
+          else waitCount += 1;
+
+          const d1 = (state.marketData[pair.symbol] && state.marketData[pair.symbol].D1) || [];
+          const last = d1[d1.length - 1];
+          const prev = d1[d1.length - 2] || last;
+          const chgPct = (last && prev && prev.close) ? ((last.close - prev.close) / prev.close) * 100 : 0;
+
+          const sigClass = res.signal === 'buy' ? 'sig-buy' : res.signal === 'sell' ? 'sig-sell' : 'sig-wait';
+          const scoreClass = res.score >= 40 ? 'text-bull' : res.score <= -40 ? 'text-bear' : 'text-muted';
+          const chgClass = chgPct >= 0 ? 'text-bull' : 'text-bear';
+
+          const btn = document.createElement('button');
+          btn.className = 'pair-card';
+          btn.type = 'button';
+          btn.addEventListener('click', () => {
+            state.selectedPair = pair.symbol;
+            state.offsetRight = 0;
+            switchTab('chart');
+          });
+
+          btn.innerHTML =
+            '<div class="pair-top">' +
+              '<div class="pair-name-row">' +
+                '<span class="pair-symbol">' + pair.symbol + '</span>' +
+                '<span class="signal-pill ' + sigClass + '">' + res.signalLabel + '</span>' +
+              '</div>' +
+              '<div class="mono">' +
+                '<span class="pair-price">' + (last ? last.close.toFixed(pair.digits) : '-') + '</span>' +
+                '<span class="pair-chg ' + chgClass + '">' + (chgPct >= 0 ? '+' : '') + chgPct.toFixed(2) + '%</span>' +
+              '</div>' +
+            '</div>' +
+            '<div class="pair-mid">' +
+              '<div class="tf-badges">' +
+                tfBadgeHTML(res.tfResults.MN1.trend, '1M') +
+                tfBadgeHTML(res.tfResults.W1.trend, '1W') +
+                tfBadgeHTML(res.tfResults.D1.trend, '1D') +
+                tfBadgeHTML(res.tfResults.H4.trend, '4H') +
+                tfBadgeHTML(res.tfResults.M30.trend, '30m') +
+              '</div>' +
+              '<div class="score-box">' +
+                '<div class="score-label">SCORE</div>' +
+                '<div class="score-val mono ' + scoreClass + '">' + (res.score > 0 ? '+' : '') + res.score + '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="pair-comment">' + res.comment + '</div>';
+
+          list.appendChild(btn);
+        });
+
+        const bEl = document.getElementById('statBuyCount');
+        const sEl = document.getElementById('statSellCount');
+        const wEl = document.getElementById('statWaitCount');
+        if (bEl) bEl.textContent = String(buyCount);
+        if (sEl) sEl.textContent = String(sellCount);
+        if (wEl) wEl.textContent = String(waitCount);
       }
 
-      // ローソク足描画
-      const bodyW = Math.max(2, stepX * 0.62);
-      for (let i = startIdx; i < endIdx; i++) {
-        const c = candles[i];
-        const x = xOf(i);
-        const isBull = c.close >= c.open;
-        const yOpen = yOf(c.open);
-        const yClose = yOf(c.close);
-        const yHigh = yOf(c.high);
-        const yLow = yOf(c.low);
+      // 詳細チャートヘッダー描画
+      function renderDetailHeader() {
+        const sel = document.getElementById('chartPairSelector');
+        if (sel) {
+          sel.innerHTML = '';
+          PAIRS.forEach(p => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'sel-pill' + (p.symbol === state.selectedPair ? ' active' : '');
+            btn.textContent = p.symbol;
+            btn.addEventListener('click', () => {
+              state.selectedPair = p.symbol;
+              state.offsetRight = 0;
+              renderDetailHeader();
+              drawChart();
+            });
+            sel.appendChild(btn);
+          });
+        }
 
-        // ヒゲ
-        ctx.strokeStyle = isBull ? bullStroke : bearStroke;
+        const pair = PAIRS.find(p => p.symbol === state.selectedPair) || PAIRS[0];
+        const res = analyzePairMTF(pair.symbol);
+        const candles = (state.marketData[pair.symbol] && state.marketData[pair.symbol][state.selectedTf]) || [];
+        const last = candles[candles.length - 1];
+        const prev = candles[candles.length - 2] || last;
+        const chgPct = (last && prev && prev.close) ? ((last.close - prev.close) / prev.close) * 100 : 0;
+
+        document.getElementById('detailPairName').textContent = pair.symbol;
+        document.getElementById('detailPrice').textContent = last ? last.close.toFixed(pair.digits) : '-';
+        const chgEl = document.getElementById('detailChange');
+        chgEl.textContent = (chgPct >= 0 ? '+' : '') + chgPct.toFixed(2) + '%';
+        chgEl.className = chgPct >= 0 ? 'text-bull' : 'text-bear';
+
+        const sigEl = document.getElementById('detailSignalBadge');
+        sigEl.textContent = res.signalLabel;
+        sigEl.className = 'signal-pill ' + (res.signal === 'buy' ? 'sig-buy' : res.signal === 'sell' ? 'sig-sell' : 'sig-wait');
+
+        const scoreEl = document.getElementById('detailScore');
+        scoreEl.textContent = (res.score > 0 ? '+' : '') + res.score;
+        scoreEl.className = 'mono ' + (res.score >= 40 ? 'text-bull' : res.score <= -40 ? 'text-bear' : 'text-muted');
+
+        document.querySelectorAll('.tf-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.tf === state.selectedTf);
+        });
+
+        const cur = res.tfResults[state.selectedTf];
+        const trendEl = document.getElementById('chartTfTrend');
+        if (cur.trend === 'up') {
+          trendEl.textContent = state.selectedTf + ': 上昇トレンド';
+          trendEl.className = 'text-bull';
+        } else if (cur.trend === 'down') {
+          trendEl.textContent = state.selectedTf + ': 下降トレンド';
+          trendEl.className = 'text-bear';
+        } else {
+          trendEl.textContent = state.selectedTf + ': レンジ';
+          trendEl.className = 'text-muted';
+        }
+
+        document.getElementById('chartNLabel').textContent = String(state.swingN);
+        document.getElementById('strategyComment').textContent = res.comment;
+
+        const slEl = document.getElementById('slEstimate');
+        const tpEl = document.getElementById('tpEstimate');
+        if (last && cur.lastLow !== null && cur.lastHigh !== null) {
+          if (res.signal === 'sell') {
+            const sl = cur.lastHigh;
+            const risk = Math.max(sl - last.close, pair.pip * 5);
+            slEl.textContent = sl.toFixed(pair.digits);
+            tpEl.textContent = (last.close - risk * 2).toFixed(pair.digits);
+          } else {
+            const sl = cur.lastLow;
+            const risk = Math.max(last.close - sl, pair.pip * 5);
+            slEl.textContent = sl.toFixed(pair.digits);
+            tpEl.textContent = (last.close + risk * 2).toFixed(pair.digits);
+          }
+        } else {
+          slEl.textContent = '-';
+          tpEl.textContent = '-';
+        }
+
+        const dirVal = t => t === 'up' ? 1 : t === 'down' ? -1 : 0;
+        const upperAligned = Math.abs(
+          dirVal(res.tfResults.MN1.trend) +
+          dirVal(res.tfResults.W1.trend) +
+          dirVal(res.tfResults.D1.trend)
+        ) >= 2;
+        const h4Ok = res.tfResults.H4.trend !== 'range';
+        const m30Ok = res.tfResults.M30.trend === res.tfResults.H4.trend && h4Ok;
+
+        const checks = [
+          { ok: upperAligned, text: '上位足（月・週・日）の2つ以上が同方向' },
+          { ok: h4Ok, text: '4時間足 (4H) が明確なダウを形成中' },
+          { ok: m30Ok, text: '30分足 (30m) が上位足方向へ転換・一致' }
+        ];
+        document.getElementById('checklistItems').innerHTML = checks.map(c =>
+          '<div class="check-row">' +
+            '<span class="check-icon" style="background:' + (c.ok ? 'rgba(16,185,129,0.2)' : '#1e293b') + '; color:' + (c.ok ? '#34d399' : '#64748b') + '; border:1px solid ' + (c.ok ? 'rgba(16,185,129,0.4)' : '#334155') + ';">' + (c.ok ? '✓' : '−') + '</span>' +
+            '<span style="color:' + (c.ok ? '#e2e8f0' : '#94a3b8') + ';">' + c.text + '</span>' +
+          '</div>'
+        ).join('');
+      }
+
+      // Canvas チャート描画
+      function drawChart() {
+        const canvas = document.getElementById('chartCanvas');
+        const container = document.getElementById('canvasContainer');
+        if (!canvas || !container || state.activeTab !== 'chart') return;
+
+        const width = container.clientWidth;
+        const height = container.clientHeight;
+        if (width === 0 || height === 0) return;
+
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+
+        const pair = PAIRS.find(p => p.symbol === state.selectedPair) || PAIRS[0];
+        const candles = (state.marketData[pair.symbol] && state.marketData[pair.symbol][state.selectedTf]) || [];
+        if (candles.length === 0) return;
+
+        const dow = detectDow(candles, state.swingN);
+        const isXM = state.chartTheme === 'xm';
+
+        const bg = isXM ? '#0a0a0a' : '#0f172a';
+        const gridColor = isXM ? 'rgba(255,255,255,0.09)' : 'rgba(148,163,184,0.12)';
+        const bullFill = isXM ? '#26a69a' : '#10b981';
+        const bullStroke = isXM ? '#26a69a' : '#10b981';
+        const bearFill = isXM ? '#ef5350' : '#f43f5e';
+        const bearStroke = isXM ? '#ef5350' : '#f43f5e';
+        const textColor = isXM ? '#cbd5e1' : '#94a3b8';
+
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, width, height);
+
+        const padTop = 28;
+        const padBottom = 26;
+        const padLeft = 8;
+        const padRight = 60;
+        const chartW = width - padLeft - padRight;
+        const chartH = height - padTop - padBottom;
+
+        const total = candles.length;
+        const count = Math.min(state.visibleCount, total);
+        const maxOffset = Math.max(0, total - count);
+        state.offsetRight = Math.max(0, Math.min(state.offsetRight, maxOffset));
+
+        const startIdx = total - count - state.offsetRight;
+        const endIdx = startIdx + count;
+        const visible = candles.slice(startIdx, endIdx);
+
+        let minP = Infinity;
+        let maxP = -Infinity;
+        visible.forEach(c => {
+          if (c.low < minP) minP = c.low;
+          if (c.high > maxP) maxP = c.high;
+        });
+        const rawRange = (maxP - minP) || (pair.pip * 10);
+        minP -= rawRange * 0.09;
+        maxP += rawRange * 0.09;
+        const priceRange = maxP - minP;
+
+        const yOf = p => padTop + chartH - ((p - minP) / priceRange) * chartH;
+        const stepX = chartW / count;
+        const xOf = idx => padLeft + (idx - startIdx + 0.5) * stepX;
+
+        // グリッド・価格軸
+        ctx.strokeStyle = gridColor;
         ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(x, yHigh);
-        ctx.lineTo(x, yLow);
-        ctx.stroke();
-
-        // 実体
-        const top = Math.min(yOpen, yClose);
-        const h = Math.max(1.5, Math.abs(yClose - yOpen));
-        ctx.fillStyle = isBull ? bullFill : bearFill;
-        ctx.fillRect(x - bodyW / 2, top, bodyW, h);
-        if (isXM) {
-          ctx.strokeStyle = '#00ff00';
-          ctx.lineWidth = 0.8;
-          ctx.strokeRect(x - bodyW / 2, top, bodyW, h);
+        ctx.font = '10px monospace';
+        ctx.fillStyle = textColor;
+        ctx.textAlign = 'left';
+        for (let i = 0; i <= 5; i++) {
+          const y = padTop + (chartH / 5) * i;
+          const p = maxP - (priceRange / 5) * i;
+          ctx.beginPath();
+          ctx.moveTo(padLeft, y);
+          ctx.lineTo(width - padRight, y);
+          ctx.stroke();
+          ctx.fillText(p.toFixed(pair.digits), width - padRight + 5, y + 3);
         }
-      }
 
-      // ジグザグ波動ライン
-      const visSwings = dow.swings.filter(s => s.index >= startIdx - 5 && s.index <= endIdx + 5);
-      if (visSwings.length >= 2) {
-        ctx.strokeStyle = '#22d3ee';
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        visSwings.forEach((s, idx) => {
+        // 直近高安値 / 転換ライン
+        if (dow.keyLevel !== null && dow.keyLevel >= minP && dow.keyLevel <= maxP) {
+          const ky = yOf(dow.keyLevel);
+          ctx.save();
+          ctx.setLineDash([4, 4]);
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(padLeft, ky);
+          ctx.lineTo(width - padRight, ky);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // ローソク足
+        const bodyW = Math.max(2, stepX * 0.62);
+        for (let i = startIdx; i < endIdx; i++) {
+          const c = candles[i];
+          const x = xOf(i);
+          const isBull = c.close >= c.open;
+          const yOpen = yOf(c.open);
+          const yClose = yOf(c.close);
+
+          ctx.strokeStyle = isBull ? bullStroke : bearStroke;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(x, yOf(c.high));
+          ctx.lineTo(x, yOf(c.low));
+          ctx.stroke();
+
+          const top = Math.min(yOpen, yClose);
+          const h = Math.max(1.5, Math.abs(yClose - yOpen));
+          ctx.fillStyle = isBull ? bullFill : bearFill;
+          ctx.fillRect(x - bodyW / 2, top, bodyW, h);
+          if (isXM) {
+            ctx.strokeStyle = isBull ? bullStroke : bearStroke;
+            ctx.lineWidth = 0.8;
+            ctx.strokeRect(x - bodyW / 2, top, bodyW, h);
+          }
+        }
+
+        // ジグザグ波動
+        const visSwings = dow.swings.filter(s => s.index >= startIdx - 5 && s.index <= endIdx + 5);
+        if (visSwings.length >= 2) {
+          ctx.strokeStyle = '#22d3ee';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          visSwings.forEach((s, idx) => {
+            const sx = xOf(s.index);
+            const sy = yOf(s.price);
+            if (idx === 0) ctx.moveTo(sx, sy);
+            else ctx.lineTo(sx, sy);
+          });
+          ctx.stroke();
+        }
+
+        // 山谷ラベル (HH / HL / LH / LL)
+        ctx.font = 'bold 10px sans-serif';
+        ctx.textAlign = 'center';
+        dow.swings.forEach(s => {
+          if (s.index < startIdx || s.index >= endIdx) return;
           const sx = xOf(s.index);
           const sy = yOf(s.price);
-          if (idx === 0) ctx.moveTo(sx, sy);
-          else ctx.lineTo(sx, sy);
+          const isHigh = s.type === 'H';
+          ctx.fillStyle = isHigh ? '#fb7185' : '#34d399';
+          ctx.beginPath();
+          ctx.arc(sx, sy, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillText(s.label, sx, isHigh ? sy - 7 : sy + 14);
         });
-        ctx.stroke();
+
+        // 時間軸
+        ctx.fillStyle = textColor;
+        ctx.font = '9px monospace';
+        ctx.textAlign = 'center';
+        const step = Math.max(1, Math.floor(count / 4));
+        for (let i = startIdx; i < endIdx; i += step) {
+          const dt = new Date((candles[i].time + state.tzOffset * 3600) * 1000);
+          const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+          const dd = String(dt.getUTCDate()).padStart(2, '0');
+          const hh = String(dt.getUTCHours()).padStart(2, '0');
+          const lbl = (state.selectedTf === 'M30' || state.selectedTf === 'H4') ? (mm + '/' + dd + ' ' + hh + 'h') : (mm + '/' + dd);
+          ctx.fillText(lbl, xOf(i), height - 8);
+        }
       }
 
-      // 山谷マーカー (HH / HL / LH / LL)
-      ctx.font = 'bold 10px sans-serif';
-      ctx.textAlign = 'center';
-      dow.swings.forEach(s => {
-        if (s.index < startIdx || s.index >= endIdx) return;
-        const sx = xOf(s.index);
-        const sy = yOf(s.price);
-        const isHigh = s.type === 'H';
-        ctx.fillStyle = isHigh ? '#fb7185' : '#34d399';
-        ctx.beginPath();
-        ctx.arc(sx, sy, 3.2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillText(s.label, sx, isHigh ? sy - 7 : sy + 14);
-      });
+      // タブ切替
+      function switchTab(tab) {
+        state.activeTab = tab;
+        document.getElementById('view-dashboard').classList.toggle('hidden', tab !== 'dashboard');
+        document.getElementById('view-chart').classList.toggle('hidden', tab !== 'chart');
+        document.getElementById('view-settings').classList.toggle('hidden', tab !== 'settings');
 
-      // 時間軸（簡易表示）
-      ctx.fillStyle = textColor;
-      ctx.font = '9px monospace';
-      ctx.textAlign = 'center';
-      const labelStep = Math.max(1, Math.floor(count / 4));
-      for (let i = startIdx; i < endIdx; i += labelStep) {
-        const dt = new Date((candles[i].time + state.tzOffset * 3600) * 1000);
-        const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
-        const dd = String(dt.getUTCDate()).padStart(2, '0');
-        const hh = String(dt.getUTCHours()).padStart(2, '0');
-        const label = (state.selectedTf === 'M30' || state.selectedTf === 'H4') ? `${mm}/${dd} ${hh}h` : `${mm}/${dd}`;
-        ctx.fillText(label, xOf(i), height - 8);
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.tab === tab);
+        });
+
+        if (tab === 'dashboard') {
+          renderDashboard();
+        } else if (tab === 'chart') {
+          renderDetailHeader();
+          requestAnimationFrame(drawChart);
+        } else if (tab === 'settings') {
+          renderSettingsUI();
+        }
       }
-    }
 
-    // タブ切り替え
-    function switchTab(tab) {
-      state.activeTab = tab;
-      document.getElementById('view-dashboard').classList.toggle('hidden', tab !== 'dashboard');
-      document.getElementById('view-chart').classList.toggle('hidden', tab !== 'chart');
-      document.getElementById('view-settings').classList.toggle('hidden', tab !== 'settings');
+      // 設定UI反映
+      function renderSettingsUI() {
+        const modeBadge = document.getElementById('modeBadge');
+        const settingsMode = document.getElementById('settingsModeText');
+        if (state.apiKey) {
+          modeBadge.textContent = 'LIVE API';
+          modeBadge.className = 'badge badge-live';
+          settingsMode.textContent = '実データモード (Twelve Data)';
+          settingsMode.className = 'text-bull';
+        } else {
+          modeBadge.textContent = 'DEMO';
+          modeBadge.className = 'badge badge-demo';
+          settingsMode.textContent = 'デモデータモード';
+          settingsMode.className = 'text-warn';
+        }
 
-      document.querySelectorAll('.nav-btn').forEach(btn => {
-        const active = btn.dataset.tab === tab;
-        btn.className = 'nav-btn py-2.5 flex flex-col items-center gap-1 transition ' + (active ? 'text-blue-400' : 'text-slate-400');
-      });
+        const apiInput = document.getElementById('apiKeyInput');
+        if (apiInput) apiInput.value = state.apiKey;
 
-      if (tab === 'chart') {
-        renderDetailHeader();
-        requestAnimationFrame(drawChart);
-      } else if (tab === 'dashboard') {
+        const tzSel = document.getElementById('tzSelect');
+        if (tzSel) tzSel.value = String(state.tzOffset);
+
+        const tzBadge = document.getElementById('tzBadge');
+        if (tzBadge) {
+          tzBadge.textContent = state.tzOffset === 9 ? 'JST (GMT+9)' : 'XM基準 (GMT+' + state.tzOffset + ')';
+        }
+
+        document.querySelectorAll('.theme-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.theme === state.chartTheme);
+        });
+
+        updateApiQuotaUI();
+      }
+
+      function renderAll() {
         renderDashboard();
-      } else if (tab === 'settings') {
-        renderSettingsUI();
-      }
-    }
-
-    // 設定UI同期
-    function renderSettingsUI() {
-      const modeBadge = document.getElementById('modeBadge');
-      const settingsMode = document.getElementById('settingsModeText');
-      if (state.apiKey) {
-        modeBadge.textContent = 'LIVE API';
-        modeBadge.className = 'inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
-        settingsMode.textContent = '実データモード (Twelve Data)';
-        settingsMode.className = 'text-xs font-bold text-emerald-400';
-      } else {
-        modeBadge.textContent = 'DEMO';
-        modeBadge.className = 'inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30';
-        settingsMode.textContent = 'デモデータモード';
-        settingsMode.className = 'text-xs font-bold text-amber-300';
-      }
-
-      document.getElementById('apiKeyInput').value = state.apiKey;
-      document.getElementById('tzSelect').value = String(state.tzOffset);
-      document.getElementById('tzBadge').textContent = state.tzOffset === 9 ? 'JST (GMT+9)' : `XM基準 (GMT+${state.tzOffset})`;
-
-      document.querySelectorAll('.theme-btn').forEach(btn => {
-        const active = btn.dataset.theme === state.chartTheme;
-        btn.className = 'theme-btn py-2.5 px-3 rounded-xl border text-xs font-semibold transition ' + (
-          active ? 'bg-blue-600/20 border-blue-500 text-white' : 'bg-slate-950/60 border-slate-800 text-slate-300'
-        );
-      });
-    }
-
-    function renderAll() {
-      renderDashboard();
-      if (state.activeTab === 'chart') {
-        renderDetailHeader();
-        drawChart();
-      }
-      renderSettingsUI();
-    }
-
-    // イベントリスナー登録
-    function setupEvents() {
-      // ナビ切り替え
-      document.querySelectorAll('.nav-btn').forEach(btn => {
-        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
-      });
-
-      // 時間足ボタン
-      document.querySelectorAll('.tf-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          state.selectedTf = btn.dataset.tf;
-          state.offsetRight = 0;
+        if (state.activeTab === 'chart') {
           renderDetailHeader();
           drawChart();
-        });
-      });
-
-      // ダウ本数スライダー同期
-      const syncN = (val) => {
-        state.swingN = parseInt(val, 10);
-        localStorage.setItem('dow_swing_n', String(state.swingN));
-        document.getElementById('dashNSlider').value = state.swingN;
-        document.getElementById('chartNSlider').value = state.swingN;
-        document.getElementById('dashNValue').textContent = `N = ${state.swingN}本`;
-        document.getElementById('chartNValue').textContent = `${state.swingN}本`;
-        renderAll();
-      };
-      document.getElementById('dashNSlider').addEventListener('input', e => syncN(e.target.value));
-      document.getElementById('chartNSlider').addEventListener('input', e => syncN(e.target.value));
-
-      // 更新ボタン
-      document.getElementById('refreshBtn').addEventListener('click', () => {
-        fetchPairFromAPI(state.selectedPair);
-      });
-
-      // チャート拡大縮小
-      document.getElementById('zoomInBtn').addEventListener('click', () => {
-        state.visibleCount = Math.max(20, state.visibleCount - 12);
-        drawChart();
-      });
-      document.getElementById('zoomOutBtn').addEventListener('click', () => {
-        state.visibleCount = Math.min(110, state.visibleCount + 12);
-        drawChart();
-      });
-      document.getElementById('resetChartBtn').addEventListener('click', () => {
-        state.offsetRight = 0;
-        drawChart();
-      });
-
-      // キャンバスのドラッグ・スワイプ横スクロール
-      const canvas = document.getElementById('chartCanvas');
-      const startDrag = (x) => { state.isDragging = true; state.lastX = x; };
-      const moveDrag = (x) => {
-        if (!state.isDragging) return;
-        const dx = x - state.lastX;
-        if (Math.abs(dx) > 6) {
-          const shift = Math.round(dx / 8);
-          state.offsetRight += shift;
-          state.lastX = x;
-          drawChart();
         }
-      };
-      const endDrag = () => { state.isDragging = false; };
-
-      canvas.addEventListener('mousedown', e => startDrag(e.clientX));
-      window.addEventListener('mousemove', e => moveDrag(e.clientX));
-      window.addEventListener('mouseup', endDrag);
-
-      canvas.addEventListener('touchstart', e => {
-        if (e.touches.length === 1) startDrag(e.touches[0].clientX);
-      }, { passive: true });
-      canvas.addEventListener('touchmove', e => {
-        if (e.touches.length === 1) moveDrag(e.touches[0].clientX);
-      }, { passive: true });
-      canvas.addEventListener('touchend', endDrag);
-
-      // 設定保存
-      document.getElementById('saveApiBtn').addEventListener('click', () => {
-        const key = document.getElementById('apiKeyInput').value.trim();
-        state.apiKey = key;
-        localStorage.setItem('dow_twelvedata_key', key);
         renderSettingsUI();
-        if (key) {
-          showToast('APIキーを保存しました。「更新」ボタンで実データを取得できます', 'success');
-        } else {
-          showToast('デモモードで動作します');
+      }
+
+      // イベント設定
+      function setupEvents() {
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+          btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+
+        document.querySelectorAll('.tf-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.selectedTf = btn.dataset.tf;
+            state.offsetRight = 0;
+            renderDetailHeader();
+            drawChart();
+          });
+        });
+
+        function syncN(val) {
+          const n = Math.min(10, Math.max(2, parseInt(val, 10) || 4));
+          state.swingN = n;
+          safeSet('dow_swing_n', String(n));
+          document.getElementById('dashNSlider').value = String(n);
+          document.getElementById('chartNSlider').value = String(n);
+          document.getElementById('dashNValue').textContent = 'N = ' + n + '本';
+          document.getElementById('chartNValue').textContent = n + '本';
+          renderAll();
         }
-      });
 
-      document.getElementById('clearApiBtn').addEventListener('click', () => {
-        state.apiKey = '';
-        localStorage.removeItem('dow_twelvedata_key');
-        initDemoData();
-        renderAll();
-        showToast('デモデータモードに切り替えました');
-      });
+        document.getElementById('dashNSlider').addEventListener('input', e => syncN(e.target.value));
+        document.getElementById('chartNSlider').addEventListener('input', e => syncN(e.target.value));
 
-      document.querySelectorAll('.theme-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          state.chartTheme = btn.dataset.theme;
-          localStorage.setItem('dow_chart_theme', state.chartTheme);
+        document.getElementById('refreshBtn').addEventListener('click', () => fetchPairFromAPI(state.selectedPair));
+        document.getElementById('fetchSelectedBtn').addEventListener('click', () => fetchPairFromAPI(state.selectedPair));
+
+        document.getElementById('zoomInBtn').addEventListener('click', () => {
+          state.visibleCount = Math.max(20, state.visibleCount - 12);
+          drawChart();
+        });
+        document.getElementById('zoomOutBtn').addEventListener('click', () => {
+          state.visibleCount = Math.min(110, state.visibleCount + 12);
+          drawChart();
+        });
+        document.getElementById('resetChartBtn').addEventListener('click', () => {
+          state.offsetRight = 0;
+          drawChart();
+        });
+
+        // チャートのドラッグ・スワイプ
+        const canvas = document.getElementById('chartCanvas');
+        const startDrag = x => { state.isDragging = true; state.lastX = x; };
+        const moveDrag = x => {
+          if (!state.isDragging) return;
+          const dx = x - state.lastX;
+          if (Math.abs(dx) > 6) {
+            state.offsetRight += Math.round(dx / 8);
+            state.lastX = x;
+            drawChart();
+          }
+        };
+        const endDrag = () => { state.isDragging = false; };
+
+        canvas.addEventListener('mousedown', e => startDrag(e.clientX));
+        window.addEventListener('mousemove', e => moveDrag(e.clientX));
+        window.addEventListener('mouseup', endDrag);
+        canvas.addEventListener('touchstart', e => {
+          if (e.touches.length === 1) startDrag(e.touches[0].clientX);
+        }, { passive: true });
+        canvas.addEventListener('touchmove', e => {
+          if (e.touches.length === 1) moveDrag(e.touches[0].clientX);
+        }, { passive: true });
+        canvas.addEventListener('touchend', endDrag);
+
+        // 設定ボタン
+        document.getElementById('saveApiBtn').addEventListener('click', () => {
+          const key = document.getElementById('apiKeyInput').value.trim();
+          state.apiKey = key;
+          safeSet('dow_twelvedata_key', key);
+          renderSettingsUI();
+          if (key) showToast('APIキーを保存しました。「更新」で実データを取得できます', 'success');
+          else showToast('APIキー未入力のためデモモードで動作します');
+        });
+
+        document.getElementById('clearApiBtn').addEventListener('click', () => {
+          state.apiKey = '';
+          safeRemove('dow_twelvedata_key');
+          initDemoData();
+          renderAll();
+          showToast('デモデータモードに切り替えました');
+        });
+
+        document.querySelectorAll('.theme-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.chartTheme = btn.dataset.theme;
+            safeSet('dow_chart_theme', state.chartTheme);
+            renderSettingsUI();
+            drawChart();
+          });
+        });
+
+        document.getElementById('tzSelect').addEventListener('change', e => {
+          state.tzOffset = parseInt(e.target.value, 10) || 2;
+          safeSet('dow_tz_offset', String(state.tzOffset));
           renderSettingsUI();
           drawChart();
         });
-      });
 
-      document.getElementById('tzSelect').addEventListener('change', e => {
-        state.tzOffset = parseInt(e.target.value, 10);
-        localStorage.setItem('dow_tz_offset', String(state.tzOffset));
-        renderSettingsUI();
-        drawChart();
-      });
+        window.addEventListener('resize', () => {
+          if (state.activeTab === 'chart') drawChart();
+        });
+      }
 
-      // リサイズ追従
-      window.addEventListener('resize', () => {
-        if (state.activeTab === 'chart') drawChart();
-      });
-    }
+      // 起動初期化
+      function init() {
+        try {
+          initDemoData();
+          updateApiQuotaUI();
+          setInterval(updateApiQuotaUI, 2000);
+          document.getElementById('dashNSlider').value = String(state.swingN);
+          document.getElementById('chartNSlider').value = String(state.swingN);
+          document.getElementById('dashNValue').textContent = 'N = ' + state.swingN + '本';
+          document.getElementById('chartNValue').textContent = state.swingN + '本';
+          setupEvents();
+          renderAll();
+        } catch (err) {
+          console.error('Initialization error:', err);
+          showToast('初期化中にエラーが発生しました: ' + err.message, 'error');
+        }
+      }
 
-    // 初期化
-    window.addEventListener('DOMContentLoaded', () => {
-      initDemoData();
-      document.getElementById('dashNSlider').value = state.swingN;
-      document.getElementById('chartNSlider').value = state.swingN;
-      document.getElementById('dashNValue').textContent = `N = ${state.swingN}本`;
-      document.getElementById('chartNValue').textContent = `${state.swingN}本`;
-      setupEvents();
-      renderAll();
-    });
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
   </script>
 </body>
 </html>
