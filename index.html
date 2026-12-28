@@ -243,8 +243,10 @@
           <div class="flex items-center gap-2 flex-wrap">
             <h2 id="detailPairTitle" class="text-lg font-extrabold text-white tracking-tight">USD/JPY</h2>
             <span id="detailSignalBadge" class="px-2 py-0.5 rounded-md text-[11px] font-bold"></span>
+            <span id="detailSourceBadge" class="px-2 py-0.5 rounded-md text-[10px] font-bold border"></span>
           </div>
           <p id="detailUpdatedAt" class="text-[11px] text-slate-400 mt-0.5 font-mono truncate"></p>
+          <p id="detailLatestCandleAt" class="text-[10px] text-slate-500 mt-0.5 font-mono truncate"></p>
         </div>
         <button id="closeDetailBtn" type="button" aria-label="閉じる" class="flex-shrink-0 w-10 h-10 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white transition active:scale-95">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
@@ -632,17 +634,23 @@
           throw new Error('ローソク足データが空です');
         }
         incrementQuota(1);
-        // Twelve Data returns newest first -> reverse to oldest first
+        // Strictly parse numeric OHLC values, filter invalid rows, and sort ascending (oldest -> newest)
         return json.values
-          .slice()
-          .reverse()
           .map(v => ({
-            datetime: v.datetime,
+            datetime: String(v.datetime || ''),
             open: parseFloat(v.open),
             high: parseFloat(v.high),
             low: parseFloat(v.low),
             close: parseFloat(v.close)
-          }));
+          }))
+          .filter(c =>
+            c.datetime &&
+            Number.isFinite(c.open) &&
+            Number.isFinite(c.high) &&
+            Number.isFinite(c.low) &&
+            Number.isFinite(c.close)
+          )
+          .sort((a, b) => a.datetime.localeCompare(b.datetime));
       }
 
       function showBanner(text, type = 'info', badge = '', spinner = false) {
@@ -988,6 +996,15 @@
         document.getElementById('detailPairTitle').textContent = pair;
         document.getElementById('detailUpdatedAt').textContent = `最終更新: ${formatTime(analysis.updatedAt)}`;
 
+        const sourceBadge = document.getElementById('detailSourceBadge');
+        if (state.demoMode) {
+          sourceBadge.className = 'px-2 py-0.5 rounded-md text-[10px] font-bold border bg-amber-500/15 text-amber-300 border-amber-500/30';
+          sourceBadge.textContent = 'デモデータ';
+        } else {
+          sourceBadge.className = 'px-2 py-0.5 rounded-md text-[10px] font-bold border bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
+          sourceBadge.textContent = '実データ (Twelve Data)';
+        }
+
         const badge = document.getElementById('detailSignalBadge');
         const guideBox = document.getElementById('detailGuideBox');
         const guideText = document.getElementById('detailGuideText');
@@ -1020,6 +1037,13 @@
 
         const tfData = state.detailTf === '30m' ? analysis.m30 : analysis.h4;
         document.getElementById('detailTfTrend').innerHTML = trendBadgeHtml(tfData.trend);
+
+        const latestCandle = tfData.candles && tfData.candles.length
+          ? tfData.candles[tfData.candles.length - 1]
+          : null;
+        document.getElementById('detailLatestCandleAt').textContent = latestCandle
+          ? `最新足(${state.detailTf.toUpperCase()}): ${formatCandleLabel(latestCandle.datetime)}`
+          : `最新足(${state.detailTf.toUpperCase()}): データなし`;
 
         // Swing Lists (Latest 4)
         const highDiffEl = document.getElementById('detailHighDiff');
@@ -1071,23 +1095,26 @@
         let minP = Infinity;
         let maxP = -Infinity;
         slice.forEach(c => {
-          if (c.low < minP) minP = c.low;
-          if (c.high > maxP) maxP = c.high;
+          const trueLow = Math.min(c.low, c.open, c.close);
+          const trueHigh = Math.max(c.high, c.open, c.close);
+          if (trueLow < minP) minP = trueLow;
+          if (trueHigh > maxP) maxP = trueHigh;
         });
-        const pad = (maxP - minP) * 0.12 || 0.001;
+        const range = maxP - minP;
+        const pad = range > 0 ? range * 0.14 : (maxP * 0.001 || 0.001);
         minP -= pad;
         maxP += pad;
 
-        const padTop = 14;
-        const padBottom = 14;
+        const padTop = 16;
+        const padBottom = 16;
         const padLeft = 6;
-        const padRight = 6;
-        const plotW = w - padLeft - padRight;
-        const plotH = h - padTop - padBottom;
+        const padRight = pair.endsWith('JPY') ? 48 : 54;
+        const plotW = Math.max(10, w - padLeft - padRight);
+        const plotH = Math.max(10, h - padTop - padBottom);
 
         const yOf = p => padTop + ((maxP - p) / (maxP - minP)) * plotH;
         const stepX = plotW / displayCount;
-        const bodyW = Math.max(2, stepX * 0.6);
+        const bodyW = Math.max(2, stepX * 0.62);
 
         // Subtle horizontal grid lines
         ctx.strokeStyle = 'rgba(51, 65, 85, 0.35)';
@@ -1100,50 +1127,64 @@
           ctx.stroke();
         }
 
-        // Draw candles
+        // Right-side price scale labels (max / mid / min)
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '10px Inter, monospace';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(formatPrice(pair, maxP), w - padRight + 4, padTop);
+        ctx.fillText(formatPrice(pair, (maxP + minP) / 2), w - padRight + 4, padTop + plotH / 2);
+        ctx.fillText(formatPrice(pair, minP), w - padRight + 4, padTop + plotH);
+
+        // Draw candles (high = top wick, low = bottom wick, strict bullish/bearish body)
         slice.forEach((c, i) => {
           const cx = padLeft + i * stepX + stepX / 2;
           const isUp = c.close >= c.open;
           const color = isUp ? '#10b981' : '#f43f5e';
 
+          const highY = yOf(Math.max(c.high, c.open, c.close));
+          const lowY = yOf(Math.min(c.low, c.open, c.close));
+
           // Wick
-          ctx.strokeStyle = isUp ? 'rgba(16, 185, 129, 0.6)' : 'rgba(244, 63, 94, 0.6)';
+          ctx.strokeStyle = isUp ? 'rgba(16, 185, 129, 0.85)' : 'rgba(244, 63, 94, 0.85)';
           ctx.lineWidth = 1;
           ctx.beginPath();
-          ctx.moveTo(cx, yOf(c.high));
-          ctx.lineTo(cx, yOf(c.low));
+          ctx.moveTo(cx, highY);
+          ctx.lineTo(cx, lowY);
           ctx.stroke();
 
-          // Body
-          const yTop = yOf(Math.max(c.open, c.close));
-          const yBot = yOf(Math.min(c.open, c.close));
+          // Body (Bullish: close top to open bottom, Bearish: open top to close bottom)
+          const bodyTopPrice = isUp ? c.close : c.open;
+          const bodyBotPrice = isUp ? c.open : c.close;
+          const yTop = yOf(bodyTopPrice);
+          const yBot = yOf(bodyBotPrice);
           const bh = Math.max(1.5, yBot - yTop);
           ctx.fillStyle = color;
           ctx.fillRect(cx - bodyW / 2, yTop, bodyW, bh);
         });
 
-        // Draw Swing High markers
+        // Draw Swing High markers (▼ above body high)
+        ctx.fillStyle = '#34d399';
+        ctx.font = 'bold 9px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
         tfData.highs.forEach(sh => {
           if (sh.idx < startIdx) return;
           const i = sh.idx - startIdx;
           const cx = padLeft + i * stepX + stepX / 2;
-          const cy = yOf(sh.price) - 5;
-          ctx.fillStyle = '#34d399';
-          ctx.beginPath();
-          ctx.arc(cx, cy, 3.5, 0, Math.PI * 2);
-          ctx.fill();
+          const cy = Math.max(10, yOf(sh.price) - 3);
+          ctx.fillText('▼', cx, cy);
         });
 
-        // Draw Swing Low markers
+        // Draw Swing Low markers (▲ below body low)
+        ctx.fillStyle = '#fb7185';
+        ctx.textBaseline = 'top';
         tfData.lows.forEach(sl => {
           if (sl.idx < startIdx) return;
           const i = sl.idx - startIdx;
           const cx = padLeft + i * stepX + stepX / 2;
-          const cy = yOf(sl.price) + 5;
-          ctx.fillStyle = '#fb7185';
-          ctx.beginPath();
-          ctx.arc(cx, cy, 3.5, 0, Math.PI * 2);
-          ctx.fill();
+          const cy = Math.min(h - 10, yOf(sl.price) + 3);
+          ctx.fillText('▲', cx, cy);
         });
       }
 
