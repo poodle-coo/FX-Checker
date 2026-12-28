@@ -236,76 +236,90 @@
 
   <!-- Detail Modal (Swing History + Mini Body Chart) -->
   <div id="detailModal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4">
-    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-t-3xl sm:rounded-3xl p-4 shadow-2xl max-h-[92vh] overflow-y-auto">
-      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
-        <div>
-          <div class="flex items-center gap-2">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col max-h-[90vh] max-h-[90dvh] overflow-hidden">
+      <!-- Fixed Header -->
+      <div class="flex-shrink-0 flex items-center justify-between px-4 pt-4 pb-3 border-b border-slate-800 bg-slate-900">
+        <div class="min-w-0 pr-2">
+          <div class="flex items-center gap-2 flex-wrap">
             <h2 id="detailPairTitle" class="text-lg font-extrabold text-white tracking-tight">USD/JPY</h2>
             <span id="detailSignalBadge" class="px-2 py-0.5 rounded-md text-[11px] font-bold"></span>
           </div>
-          <p id="detailUpdatedAt" class="text-[11px] text-slate-400 mt-0.5 font-mono"></p>
+          <p id="detailUpdatedAt" class="text-[11px] text-slate-400 mt-0.5 font-mono truncate"></p>
         </div>
-        <button id="closeDetailBtn" type="button" class="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white transition">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <button id="closeDetailBtn" type="button" aria-label="閉じる" class="flex-shrink-0 w-10 h-10 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white transition active:scale-95">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
           </svg>
         </button>
       </div>
 
-      <!-- Entry Check Guide (Shown for active signals) -->
-      <div id="detailGuideBox" class="hidden mt-3 p-3 rounded-xl border text-xs leading-relaxed">
-        <p class="font-bold mb-0.5">手動チェックガイド</p>
-        <p id="detailGuideText"></p>
-      </div>
-
-      <!-- Timeframe Tabs -->
-      <div class="flex bg-slate-950 p-1 rounded-xl mt-3 mb-3 border border-slate-800">
-        <button id="detailTab30m" type="button" class="flex-1 py-2 rounded-lg text-xs font-bold transition">30M足 (エントリー探索)</button>
-        <button id="detailTab4h" type="button" class="flex-1 py-2 rounded-lg text-xs font-bold transition">4H足 (環境認識)</button>
-      </div>
-
-      <!-- Trend Summary in Modal -->
-      <div class="flex items-center justify-between bg-slate-950/70 border border-slate-800 rounded-xl px-3 py-2 mb-3 text-xs">
-        <span class="text-slate-400">ダウ判定 (実体ベース)</span>
-        <span id="detailTfTrend" class="font-bold"></span>
-      </div>
-
-      <!-- Canvas Mini Chart -->
-      <div class="bg-slate-950 border border-slate-800 rounded-2xl p-2 mb-3">
-        <div class="flex items-center justify-between text-[10px] text-slate-400 px-1 mb-1">
-          <span>直近ローソク足 (実体スイングHigh/Lowをマーク)</span>
-          <span class="flex items-center gap-2">
-            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>山</span>
-            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-400 inline-block"></span>谷</span>
-          </span>
+      <!-- Scrollable Body Content -->
+      <div class="flex-1 overflow-y-auto px-4 py-3" style="-webkit-overflow-scrolling: touch;">
+        <!-- Entry Check Guide (Shown for active signals) -->
+        <div id="detailGuideBox" class="hidden mb-3 p-3 rounded-xl border text-xs leading-relaxed">
+          <p class="font-bold mb-0.5">手動チェックガイド</p>
+          <p id="detailGuideText"></p>
         </div>
-        <canvas id="detailChartCanvas" class="w-full h-44 block rounded-lg"></canvas>
+
+        <!-- Timeframe Tabs -->
+        <div class="flex bg-slate-950 p-1 rounded-xl mb-3 border border-slate-800">
+          <button id="detailTab30m" type="button" class="flex-1 py-2 rounded-lg text-xs font-bold transition">30M足 (エントリー探索)</button>
+          <button id="detailTab4h" type="button" class="flex-1 py-2 rounded-lg text-xs font-bold transition">4H足 (環境認識)</button>
+        </div>
+
+        <!-- Trend Summary in Modal -->
+        <div class="flex items-center justify-between bg-slate-950/70 border border-slate-800 rounded-xl px-3 py-2 mb-3 text-xs">
+          <span class="text-slate-400">ダウ判定 (実体ベース)</span>
+          <span id="detailTfTrend" class="font-bold"></span>
+        </div>
+
+        <!-- Canvas Mini Chart -->
+        <div class="bg-slate-950 border border-slate-800 rounded-2xl p-2 mb-3">
+          <div class="flex items-center justify-between text-[10px] text-slate-400 px-1 mb-1">
+            <span>直近ローソク足 (実体スイングHigh/Lowをマーク)</span>
+            <span class="flex items-center gap-2">
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>山</span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-400 inline-block"></span>谷</span>
+            </span>
+          </div>
+          <canvas id="detailChartCanvas" class="w-full h-44 block rounded-lg"></canvas>
+        </div>
+
+        <!-- Swing History Lists -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
+            <p class="text-[11px] font-bold text-emerald-400 mb-1.5 flex items-center justify-between">
+              <span>直近の山 (High)</span>
+              <span id="detailHighDiff" class="text-[10px] font-mono"></span>
+            </p>
+            <ul id="detailHighList" class="space-y-1 text-[11px] font-mono text-slate-200"></ul>
+          </div>
+          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
+            <p class="text-[11px] font-bold text-rose-400 mb-1.5 flex items-center justify-between">
+              <span>直近の谷 (Low)</span>
+              <span id="detailLowDiff" class="text-[10px] font-mono"></span>
+            </p>
+            <ul id="detailLowList" class="space-y-1 text-[11px] font-mono text-slate-200"></ul>
+          </div>
+        </div>
+
+        <button id="detailRefreshSingleBtn" type="button" class="mt-4 mb-1 w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-[0.98]">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+          </svg>
+          <span>この通貨ペアだけ最新取得</span>
+        </button>
       </div>
 
-      <!-- Swing History Lists -->
-      <div class="grid grid-cols-2 gap-2.5">
-        <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
-          <p class="text-[11px] font-bold text-emerald-400 mb-1.5 flex items-center justify-between">
-            <span>直近の山 (High)</span>
-            <span id="detailHighDiff" class="text-[10px] font-mono"></span>
-          </p>
-          <ul id="detailHighList" class="space-y-1 text-[11px] font-mono text-slate-200"></ul>
-        </div>
-        <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
-          <p class="text-[11px] font-bold text-rose-400 mb-1.5 flex items-center justify-between">
-            <span>直近の谷 (Low)</span>
-            <span id="detailLowDiff" class="text-[10px] font-mono"></span>
-          </p>
-          <ul id="detailLowList" class="space-y-1 text-[11px] font-mono text-slate-200"></ul>
-        </div>
+      <!-- Fixed Footer -->
+      <div class="flex-shrink-0 px-4 py-3 border-t border-slate-800 bg-slate-900">
+        <button id="detailBackToListBtn" type="button" class="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-[0.98] text-white text-sm font-bold flex items-center justify-center gap-2 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+          </svg>
+          <span>一覧に戻る</span>
+        </button>
       </div>
-
-      <button id="detailRefreshSingleBtn" type="button" class="mt-4 w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-        </svg>
-        <span>この通貨ペアだけ最新取得</span>
-      </button>
     </div>
   </div>
 
@@ -981,12 +995,12 @@
         if (analysis.signal === 'BUY') {
           badge.className = 'px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-emerald-500 text-slate-950';
           badge.textContent = '買い待機 BUY';
-          guideBox.className = 'mt-3 p-3 rounded-xl border text-xs leading-relaxed bg-emerald-950/50 border-emerald-500/40 text-emerald-200';
+          guideBox.className = 'mb-3 p-3 rounded-xl border text-xs leading-relaxed bg-emerald-950/50 border-emerald-500/40 text-emerald-200';
           guideText.textContent = '4H・30Mともに実体ダウが上昇一致しています。証券アプリで30M足の押し目や包み足などの反転サインを目視確認してからエントリーを検討してください。';
         } else if (analysis.signal === 'SELL') {
           badge.className = 'px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-rose-500 text-white';
           badge.textContent = '売り待機 SELL';
-          guideBox.className = 'mt-3 p-3 rounded-xl border text-xs leading-relaxed bg-rose-950/50 border-rose-500/40 text-rose-200';
+          guideBox.className = 'mb-3 p-3 rounded-xl border text-xs leading-relaxed bg-rose-950/50 border-rose-500/40 text-rose-200';
           guideText.textContent = '4H・30Mともに実体ダウが下降一致しています。証券アプリで30M足の戻り目や包み足などの反転サインを目視確認してからエントリーを検討してください。';
         } else {
           badge.className = 'px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-800 text-amber-300 border border-amber-500/20';
@@ -1241,6 +1255,7 @@
 
       // Detail modal events
       document.getElementById('closeDetailBtn').addEventListener('click', closeDetailModal);
+      document.getElementById('detailBackToListBtn').addEventListener('click', closeDetailModal);
       document.getElementById('detailTab30m').addEventListener('click', () => {
         state.detailTf = '30m';
         renderDetailModal();
@@ -1259,6 +1274,13 @@
       });
       document.getElementById('detailModal').addEventListener('click', (e) => {
         if (e.target.id === 'detailModal') closeDetailModal();
+      });
+
+      // Close detail modal on Escape key
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && state.detailPair) {
+          closeDetailModal();
+        }
       });
 
       // Resize redraw for detail chart
