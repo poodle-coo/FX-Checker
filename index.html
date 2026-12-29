@@ -1017,7 +1017,7 @@
           <span class="badge" style="background:#1e293b; color:#cbd5e1; border-color:#334155;">無料プラン対応</span>
         </div>
         <p style="font-size:12px; color:var(--text-muted); margin-top:6px;">
-          APIキーを設定すると実データを取得します（分8回・日800回の制限対策として順次取得＆自動ウェイト待機を搭載）。未入力時はデモデータモードで即座に全機能を使えます。
+          APIキーを設定すると実データを取得します（分8回・日800回の制限対策として順次取得＆自動ウェイト待機を搭載）。取得したデータは端末に自動保存され、次回起動時も保持されます。未入力時はデモデータモードで即座に全機能を使えます。
         </p>
 
         <div class="form-group">
@@ -1168,10 +1168,13 @@
         savedTimestamps = [];
       }
 
+      const savedPair = safeGet('dow_selected_pair', 'EUR/USD');
+      const savedTf = safeGet('dow_selected_tf', 'H4');
+
       const state = {
         activeTab: 'dashboard',
-        selectedPair: 'EUR/USD',
-        selectedTf: 'H4',
+        selectedPair: PAIRS.some(p => p.symbol === savedPair) ? savedPair : 'EUR/USD',
+        selectedTf: TIMEFRAMES.some(t => t.id === savedTf) ? savedTf : 'H4',
         swingN: Math.min(10, Math.max(2, parseInt(safeGet('dow_swing_n', '4'), 10) || 4)),
         apiKey: safeGet('dow_twelvedata_key', ''),
         chartTheme: safeGet('dow_chart_theme', 'xm'),
@@ -1203,6 +1206,41 @@
         el.classList.remove('hidden');
         if (toastTimer) clearTimeout(toastTimer);
         toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+      }
+
+      // 取得済みデータのキャッシュ保存・復元
+      function saveMarketDataCache() {
+        try {
+          safeSet('dow_market_data_cache', JSON.stringify(state.marketData));
+        } catch (e) {
+          // 容量超過等は無視
+        }
+      }
+
+      function loadMarketDataCache() {
+        try {
+          const raw = safeGet('dow_market_data_cache', '');
+          if (!raw) return false;
+          const cached = JSON.parse(raw);
+          if (!cached || typeof cached !== 'object') return false;
+
+          let restored = false;
+          PAIRS.forEach(pair => {
+            if (cached[pair.symbol] && typeof cached[pair.symbol] === 'object') {
+              if (!state.marketData[pair.symbol]) state.marketData[pair.symbol] = {};
+              TIMEFRAMES.forEach(tf => {
+                const arr = cached[pair.symbol][tf.id];
+                if (Array.isArray(arr) && arr.length > 0) {
+                  state.marketData[pair.symbol][tf.id] = arr;
+                  restored = true;
+                }
+              });
+            }
+          });
+          return restored;
+        } catch (e) {
+          return false;
+        }
       }
 
       // API残り回数の同期・保存
@@ -1335,6 +1373,7 @@
         }
         if (!state.apiKey) {
           initDemoData();
+          saveMarketDataCache();
           renderAll();
           showToast('デモデータを再生成しました');
           return;
@@ -1403,6 +1442,7 @@
                 });
                 state.marketData[symbol][tf.id] = parsed;
                 successCount += 1;
+                saveMarketDataCache();
               }
             } catch (err) {
               showToast(symbol + ' ' + tf.id + ': ' + err.message, 'error');
@@ -1421,7 +1461,7 @@
           }, 700);
           renderAll();
           if (successCount > 0) {
-            showToast(symbol + ' の実データを取得しました (' + successCount + '/5)', 'success');
+            showToast(symbol + ' の実データを取得・保存しました (' + successCount + '/5)', 'success');
           }
         }
       }
@@ -1590,6 +1630,7 @@
           btn.type = 'button';
           btn.addEventListener('click', () => {
             state.selectedPair = pair.symbol;
+            safeSet('dow_selected_pair', pair.symbol);
             state.offsetRight = 0;
             switchTab('chart');
           });
@@ -1643,6 +1684,7 @@
             btn.textContent = p.symbol;
             btn.addEventListener('click', () => {
               state.selectedPair = p.symbol;
+              safeSet('dow_selected_pair', p.symbol);
               state.offsetRight = 0;
               renderDetailHeader();
               drawChart();
@@ -1973,6 +2015,7 @@
         document.querySelectorAll('.tf-btn').forEach(btn => {
           btn.addEventListener('click', () => {
             state.selectedTf = btn.dataset.tf;
+            safeSet('dow_selected_tf', state.selectedTf);
             state.offsetRight = 0;
             renderDetailHeader();
             drawChart();
@@ -2047,6 +2090,7 @@
         document.getElementById('clearApiBtn').addEventListener('click', () => {
           state.apiKey = '';
           safeRemove('dow_twelvedata_key');
+          safeRemove('dow_market_data_cache');
           initDemoData();
           renderAll();
           showToast('デモデータモードに切り替えました');
@@ -2077,6 +2121,7 @@
       function init() {
         try {
           initDemoData();
+          const hasCache = loadMarketDataCache();
           updateApiQuotaUI();
           setInterval(updateApiQuotaUI, 2000);
           document.getElementById('dashNSlider').value = String(state.swingN);
@@ -2085,6 +2130,9 @@
           document.getElementById('chartNValue').textContent = state.swingN + '本';
           setupEvents();
           renderAll();
+          if (hasCache && state.apiKey) {
+            showToast('前回保存したチャートデータを復元しました', 'success');
+          }
         } catch (err) {
           console.error('Initialization error:', err);
           showToast('初期化中にエラーが発生しました: ' + err.message, 'error');
