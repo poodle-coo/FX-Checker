@@ -522,6 +522,13 @@
       color: var(--text-muted);
     }
 
+    .pair-updated {
+      margin-top: 4px;
+      font-size: 10px;
+      color: var(--text-dim);
+      text-align: right;
+    }
+
     /* チャートタブ */
     .pair-selector-scroll {
       display: flex;
@@ -1168,6 +1175,14 @@
         savedTimestamps = [];
       }
 
+      let savedUpdatedAt = {};
+      try {
+        const parsedUpdated = JSON.parse(safeGet('dow_api_updated_at', '{}'));
+        if (parsedUpdated && typeof parsedUpdated === 'object') savedUpdatedAt = parsedUpdated;
+      } catch (e) {
+        savedUpdatedAt = {};
+      }
+
       const savedPair = safeGet('dow_selected_pair', 'EUR/USD');
       const savedTf = safeGet('dow_selected_tf', 'H4');
 
@@ -1185,6 +1200,7 @@
         lastX: 0,
         isFetching: false,
         marketData: {},
+        lastUpdated: savedUpdatedAt,
         apiQuota: {
           limitPerMin: 8,
           limitPerDay: 800,
@@ -1193,6 +1209,23 @@
           timestamps: savedTimestamps
         }
       };
+
+      function formatUpdatedTime(isoStr) {
+        if (!isoStr) return '--:--';
+        const d = new Date(isoStr);
+        if (isNaN(d.getTime())) return '--:--';
+        const hh = String(d.getHours()).padStart(2, '0');
+        const mm = String(d.getMinutes()).padStart(2, '0');
+        return hh + ':' + mm;
+      }
+
+      function saveUpdatedAt() {
+        try {
+          safeSet('dow_api_updated_at', JSON.stringify(state.lastUpdated));
+        } catch (e) {
+          // 無視
+        }
+      }
 
       // トースト表示
       let toastTimer = null;
@@ -1453,6 +1486,10 @@
             }
           }
         } finally {
+          if (successCount > 0) {
+            state.lastUpdated[symbol] = new Date().toISOString();
+            saveUpdatedAt();
+          }
           state.isFetching = false;
           const waitBox = document.getElementById('apiWaitContainer');
           if (waitBox) waitBox.classList.add('hidden');
@@ -1624,6 +1661,7 @@
           const sigClass = res.signal === 'buy' ? 'sig-buy' : res.signal === 'sell' ? 'sig-sell' : 'sig-wait';
           const scoreClass = res.score >= 40 ? 'text-bull' : res.score <= -40 ? 'text-bear' : 'text-muted';
           const chgClass = chgPct >= 0 ? 'text-bull' : 'text-bear';
+          const updatedTime = formatUpdatedTime(state.lastUpdated && state.lastUpdated[pair.symbol]);
 
           const btn = document.createElement('button');
           btn.className = 'pair-card';
@@ -1659,7 +1697,8 @@
                 '<div class="score-val mono ' + scoreClass + '">' + (res.score > 0 ? '+' : '') + res.score + '</div>' +
               '</div>' +
             '</div>' +
-            '<div class="pair-comment">' + res.comment + '</div>';
+            '<div class="pair-comment">' + res.comment + '</div>' +
+            '<div class="pair-updated mono">API更新: ' + updatedTime + '</div>';
 
           list.appendChild(btn);
         });
@@ -2089,8 +2128,10 @@
 
         document.getElementById('clearApiBtn').addEventListener('click', () => {
           state.apiKey = '';
+          state.lastUpdated = {};
           safeRemove('dow_twelvedata_key');
           safeRemove('dow_market_data_cache');
+          safeRemove('dow_api_updated_at');
           initDemoData();
           renderAll();
           showToast('デモデータモードに切り替えました');
